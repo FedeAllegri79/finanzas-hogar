@@ -1,11 +1,11 @@
 {
   "name": "finanzas-hogar",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "private": true,
   "description": "PWA de finanzas del hogar de Fede y April: gastos, tarjetas, división, préstamos, ahorros e inversiones, con sincronización cifrada.",
   "type": "module",
   "scripts": {
-    "test": "node tests/calc.test.mjs && node tests/import.test.mjs && node tests/consultorio.test.mjs",
+    "test": "node tests/calc.test.mjs && node tests/import.test.mjs && node tests/consultorio.test.mjs && node tests/economia.test.mjs",
     "serve": "python3 -m http.server 8765 --directory app",
     "e2e": "python3 tests/e2e_sync.py"
   },

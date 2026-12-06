@@ -12,7 +12,7 @@ import { vImportar } from './views4.js';
 import { vConsultorio } from './consultorio/vista.js';
 import { formMov, formTarjeta, formPrestamo, formAhorro, formMeta, formViaje, formAuto, formRecurrente, formCategoria, formActivo, formTransf } from './forms.js';
 
-window.APP_VERSION = '1.5.0';
+window.APP_VERSION = '1.6.0';
 
 const VIEWS = {
   resumen: { t: 'Resumen', f: vResumen, mes: true, tab: 'resumen' },
@@ -26,7 +26,7 @@ const VIEWS = {
   metas: { t: 'Metas', f: V3.vMetas, tab: 'mas' },
   viajes: { t: 'Viajes', f: V3.vViajes, tab: 'mas' },
   auto: { t: 'Auto', f: V3.vAuto, mes: true, tab: 'mas' },
-  inflacion: { t: 'Inflación', f: V3.vInflacion, tab: 'mas' },
+  inflacion: { t: 'Inflación y economía', f: V3.vInflacion, tab: 'mas' },
   recurrentes: { t: 'Fijos mensuales', f: V3.vRecurrentes, tab: 'mas' },
   categorias: { t: 'Categorías', f: V3.vCategorias, mes: true, tab: 'mas' },
   ajustes: { t: 'Ajustes', f: V3.vAjustes, tab: 'mas' },
@@ -89,7 +89,8 @@ window.applyTheme = () => {
 
 // iOS ignora user-scalable=no: se bloquea el pellizco y el doble toque a mano
 function sinZoom() {
-  for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+  for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) { document.addEventListener(ev, (e) => e.preventDefault(), { passive: false }); window.addEventListener(ev, (e) => e.preventDefault(), { passive: false }); }
+  document.addEventListener('touchstart', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
   let ultimo = 0;
   document.addEventListener('touchend', (e) => { const t = Date.now(); if (t - ultimo < 300 && !e.target.closest('input,select,textarea')) e.preventDefault(); ultimo = t; }, { passive: false });
   document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
@@ -104,6 +105,13 @@ async function init() {
   let t; onChange(() => { clearTimeout(t); t = setTimeout(render, 60); });
   refreshFx().then(render);
   startAutoSync();
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    // Si llega una versión nueva mientras la app está abierta, se recarga sola una vez
+    const habia = !!navigator.serviceWorker.controller;
+    let recargado = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (habia && !recargado) { recargado = true; location.reload(); } });
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {});
+  }
+  import('./economia.js').then((E) => E.refrescarIndicadores()).catch(() => {});
 }
 init();

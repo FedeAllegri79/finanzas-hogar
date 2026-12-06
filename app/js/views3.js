@@ -8,6 +8,7 @@ import * as C from './calc.js';
 import { syncCfg, syncNow, syncStatus, link, unlink } from './sync.js';
 import { formTransf, formPrestamo, formMovPrest, formAhorro, formMeta, formViaje, formViajeItem, formAuto, formRecurrente, formCategoria, catName, O } from './forms.js';
 import { movRow } from './views1.js';
+import * as E from './economia.js';
 
 const back = (label = 'Más') => `<div class="row" style="margin:4px 0"><button class="linkbtn" data-back>‹ ${esc(label)}</button></div>`;
 const bindBack = (el) => el.querySelector('[data-back]')?.addEventListener('click', () => ctx.back());
@@ -20,7 +21,7 @@ export const MAS = [
   ['metas', 'Metas', 'Objetivos de ahorro', 'var(--c-metas)', 'metas'],
   ['viajes', 'Viajes', 'Presupuesto y ahorro', 'var(--c-viajes)', 'viajes'],
   ['auto', 'Auto', 'Combustible y consumo', 'var(--c-auto)', 'auto'],
-  ['inflacion', 'Inflación', 'Gastos vs. IPC', 'var(--c-inflacion)', 'inflacion'],
+  ['inflacion', 'Inflación y economía', 'Aumentos vs. IPC, tasas', 'var(--c-inflacion)', 'inflacion'],
   ['recurrentes', 'Fijos mensuales', 'Alquiler, servicios…', 'var(--c-fijos)', 'fijos'],
   ['categorias', 'Categorías', 'Y presupuestos', 'var(--c-variables)', 'cat'],
   ['consultorio', 'Consultorio', 'Cobros y facturación', 'var(--c-consultorio)', 'consultorio'],
@@ -214,19 +215,65 @@ export function vAuto(el) {
   el.onclick = (e) => { if (e.target.closest('[data-act="new"]')) return formAuto(); const r = e.target.closest('[data-id]'); if (r) formAuto(byId('auto', r.dataset.id)); };
 }
 /* ======================= INFLACIÓN ======================= */
+let ecoPidiendo = false;
+function indicadoresHtml() {
+  const eco = state.cache.eco;
+  if (!eco) return `<div class="card"><h3>Indicadores</h3><div class="small mut">${ecoPidiendo ? 'Trayendo datos…' : 'Sin datos todavía (necesita internet).'}</div></div>`;
+  const ipcM = Object.entries(eco.ipc || {}).sort().pop();
+  const inter = (eco.interanual || []).slice(-1)[0];
+  const ym0 = `${D.thisMonth().slice(0, 4)}-01`;
+  const anio = ipcM ? E.ipcAcumulado(D.addMonths(ym0, -1), ipcM[0], eco.ipc || {}) : null;
+  const fx = state.cache.fx?.casas || {};
+  const brecha = fx.oficial?.venta && fx.bolsa?.venta ? fx.bolsa.venta / fx.oficial.venta - 1 : null;
+  const pf = (eco.pf || []).slice(0, 5);
+  const real = pf[0] && ipcM ? E.tasaReal(pf[0].tna, ipcM[1]) : null;
+  const serie = (eco.interanual || []).slice(-12);
+  return `<div class="card"><h3>Indicadores</h3><div class="kpis">
+      <div class="kpi"><div class="l">Inflación ${ipcM ? D.monthLabel(ipcM[0], true) : ''}</div><div class="v">${ipcM ? fmt.pct(ipcM[1], 1) : '—'}</div><div class="s">mensual (INDEC)</div></div>
+      <div class="kpi"><div class="l">Interanual</div><div class="v">${inter ? fmt.pct(inter.valor, 1) : '—'}</div><div class="s">últimos 12 meses</div></div>
+      <div class="kpi"><div class="l">Acumulada ${D.thisMonth().slice(0, 4)}</div><div class="v">${anio?.hasta ? fmt.pct(anio.valor, 1) : '—'}</div><div class="s">${anio?.hasta ? 'hasta ' + D.monthLabel(anio.hasta, true) : ''}</div></div>
+      <div class="kpi"><div class="l">Riesgo país</div><div class="v">${eco.riesgo ? fmt.n(eco.riesgo.valor, 0) : '—'}</div><div class="s">${eco.riesgo ? D.fmt(String(eco.riesgo.fecha).slice(0, 10)) : ''}</div></div>
+      <div class="kpi"><div class="l">Dólar MEP / oficial</div><div class="v money">${fx.bolsa ? fmt.ars(fx.bolsa.venta) : '—'}</div><div class="s">${brecha != null ? 'brecha ' + fmt.pct(brecha, 1) : ''}</div></div>
+      <div class="kpi"><div class="l">Mejor plazo fijo</div><div class="v">${pf[0] ? fmt.pct(pf[0].tna, 1) : '—'}</div><div class="s">${real ? `TNA · ${real.real >= 0 ? 'le gana' : 'pierde'} ${fmt.pct(Math.abs(real.real), 2)} real/mes` : ''}</div></div></div>
+    ${serie.length > 1 ? `<div class="gap"></div><div class="small mut">Inflación interanual</div>${lineChart({ labels: serie.map((x) => D.monthLabel(x.ym, true)), series: [{ color: 'var(--neg)', values: serie.map((x) => x.valor) }], zero: false })}` : ''}
+    ${pf.length ? `<div class="gap"></div><div class="small mut">Plazo fijo a 30 días (TNA para clientes)</div><table class="tbl">${pf.map((b) => { const r = ipcM ? E.tasaReal(b.tna, ipcM[1]) : null; return `<tr><td>${esc(b.entidad)}</td><td class="r">${fmt.pct(b.tna, 1)}</td><td class="r small ${r ? (r.real >= 0 ? 'pos' : 'neg') : ''}">${r ? (r.real >= 0 ? '+' : '') + fmt.pct(r.real, 2) + ' real' : ''}</td></tr>`; }).join('')}</table>
+      <div class="note">"Real" = lo que rinde en un mes descontando la última inflación mensual publicada.</div>` : ''}
+    <div class="tiny mut" style="margin-top:6px">Fuente: argentinadatos.com (INDEC, BCRA). Actualizado ${new Date(eco.at).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}${eco.error ? ' · ' + esc(eco.error) : ''}</div></div>`;
+}
+function aumentosHtml() {
+  const a = E.aumentosVsInflacion(12);
+  if (!a.length) return `<div class="card"><h3>Aumentos vs. inflación</h3><div class="small mut">Aparece cuando un fijo mensual o un ingreso tenga al menos dos meses cargados.</div></div>`;
+  const fila = (x) => {
+    const nombre = x.tipo === 'gasto' ? x.nombre : `${P(x.persona)} · ${catName(x.cat)}`;
+    const bien = x.tipo === 'ingreso' ? x.pp >= 0 : x.pp <= 0; // un ingreso conviene que suba más; un gasto, menos
+    const txt = x.tipo === 'ingreso' ? (x.pp >= 0 ? 'le ganó' : 'perdió contra') : (x.pp > 0 ? 'subió más que' : 'subió menos que');
+    return `<li class="li" style="display:block"><div class="row"><div class="grow"><div class="t">${esc(nombre)}</div><div class="d">${D.monthLabel(x.m0, true)} → ${D.monthLabel(x.m1, true)} · ${fmt.compact(x.v0)} → ${fmt.compact(x.v1)}</div></div>
+      <div class="amt"><b class="${bien ? 'pos' : 'neg'}">${x.pp >= 0 ? '+' : ''}${fmt.n(x.pp, 1)} p.p.</b><div class="d">${txt} la inflación</div></div></div>
+      <div class="row tiny mut" style="gap:10px;margin-top:4px"><span>Aumento <b>${fmt.pct(x.aumento, 1)}</b></span><span>Inflación <b>${fmt.pct(x.inflacion, 1)}</b>${x.ipcHasta < x.m1 ? ` (IPC hasta ${D.monthLabel(x.ipcHasta, true)})` : ''}</span></div>
+      ${progress(Math.min(1, Math.max(0, (1 + x.aumento) / (1 + Math.max(x.inflacion, x.aumento)))), bien ? 'var(--pos)' : 'var(--neg)')}</li>`;
+  };
+  const ing = a.filter((x) => x.tipo === 'ingreso'), gas = a.filter((x) => x.tipo === 'gasto');
+  return `<div class="card"><h3>Aumentos vs. inflación (12 meses)</h3>
+    ${ing.length ? `<div class="small mut">Ingresos</div><ul class="list">${ing.map(fila).join('')}</ul>` : ''}
+    ${gas.length ? `<div class="small mut" style="margin-top:8px">Fijos mensuales</div><ul class="list">${gas.map(fila).join('')}</ul>` : ''}
+    <div class="note">Compara el primer y el último mes cargado de cada concepto con la inflación del mismo período. p.p. = puntos porcentuales de diferencia.</div></div>`;
+}
 export function vInflacion(el) {
+  if (!state.cache.eco || Date.now() - state.cache.eco.at > 864e5) { if (!ecoPidiendo) { ecoPidiendo = true; E.refrescarIndicadores().catch(() => {}).finally(() => { ecoPidiendo = false; if (ctx.view === 'inflacion') ctx.render(); }); } }
   const t = C.inflacionTabla();
   const last = [...t].reverse().find((r) => r.ipc != null);
   const conG = t.filter((r) => r.gastos > 0);
   const varTot = conG.length > 1 ? conG[conG.length - 1].gastos / conG[0].gastos - 1 : null;
   const varReal = conG.length > 1 && conG[0].realG && conG[conG.length - 1].realG ? conG[conG.length - 1].realG / conG[0].realG - 1 : null;
   el.innerHTML = `${back()}
-    <div class="card"><div class="kpis">
+    ${indicadoresHtml()}
+    ${aumentosHtml()}
+    <div class="card"><h3>Tus gastos vs. inflación</h3><div class="kpis">
       <div class="kpi"><div class="l">Inflación acumulada</div><div class="v">${fmt.pct(t.length ? t[t.length - 1].acum : null)}</div>${t.length && t[t.length - 1].incompleto ? '<div class="s warn">faltan meses de IPC</div>' : ''}</div>
       <div class="kpi"><div class="l">Último IPC cargado</div><div class="v">${last ? fmt.pct(last.ipc) : '—'}</div><div class="s">${last ? D.monthLabel(last.ym, true) : ''}</div></div>
       <div class="kpi"><div class="l">Var. de tus gastos</div><div class="v">${fmt.pct(varTot)}</div><div class="s">primer → último mes</div></div>
       <div class="kpi"><div class="l">Var. real (sin inflación)</div><div class="v ${varReal == null ? '' : varReal > 0 ? 'neg' : 'pos'}">${fmt.pct(varReal)}</div></div></div>
-      <button class="btn sm ghost" data-act="traer" style="margin-top:10px">Traer IPC del INDEC</button></div>
+      <button class="btn sm ghost" data-act="traer" style="margin-top:10px">Actualizar datos</button></div>
     <div class="card"><h3>Gastos e ingresos vs. IPC (mensual)</h3>${lineChart({ labels: t.map((r) => D.monthLabel(r.ym, true)), series: [{ color: 'var(--neg)', values: t.map((r) => r.ipc) }, { color: '#d79ad3', values: t.map((r) => r.varG) }, { color: 'var(--pos)', values: t.map((r) => r.varI) }] })}
       <div class="legend"><span><i style="background:var(--neg)"></i>IPC</span><span><i style="background:#d79ad3"></i>Gastos</span><span><i style="background:var(--pos)"></i>Ingresos</span></div></div>
     <div class="card scrollx"><table class="tbl"><tr><th>Mes</th><th class="r">IPC</th><th class="r">Gastos</th><th class="r">Var.</th><th class="r">p.p.</th><th class="r">Ingresos</th></tr>
@@ -235,7 +282,7 @@ export function vInflacion(el) {
   bindBack(el);
   el.onclick = async (e) => {
     if (e.target.closest('[data-act="traer"]')) {
-      try { const arr = await fetchIPC(); let n = 0; const meses = new Set(t.map((r) => r.ym)); for (const x of arr) if (meses.has(x.ym) && !live('ipc').some((r) => r.id === x.ym && r.manual)) { upsert('ipc', { id: x.ym, valor: x.valor, fuente: 'argentinadatos' }); n++; } toast(`${n} meses actualizados`); } catch (err) { toast(err.message, 3500); }
+      try { await E.refrescarIndicadores(true); toast('Datos actualizados'); ctx.render(); } catch (err) { toast(err.message, 3500); }
       return;
     }
     const r = e.target.closest('[data-ipc]');

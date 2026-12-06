@@ -1,0 +1,25 @@
+// Inflación acumulada y comparativa de aumentos (datos inventados).
+globalThis.localStorage = { _: {}, getItem(k) { return this._[k] ?? null; }, setItem(k, v) { this._[k] = String(v); }, removeItem(k) { delete this._[k]; } };
+const S = await import('../app/js/store.js');
+const E = await import('../app/js/economia.js');
+let ok = 0, bad = 0;
+const eq = (n, g, e, tol = 1e-6) => { const p = typeof e === 'number' ? Math.abs(g - e) <= tol : g === e; p ? ok++ : bad++; console.log(`${p ? '✓' : '✗'} ${n}: ${g} (esperado ${e})`); };
+const ipc = { '2026-01': 0.02, '2026-02': 0.03, '2026-03': 0.01 };
+eq('acumulada feb–mar desde ene', E.ipcAcumulado('2026-01', '2026-03', ipc).valor, 1.03 * 1.01 - 1);
+eq('meses sin IPC se informan', E.ipcAcumulado('2026-01', '2026-05', ipc).faltan, 2);
+const c = E.comparar({ '2026-01': 100000, '2026-03': 110000 }, 12, '2026-03', ipc);
+eq('aumento', c.aumento, 0.1); eq('p.p. contra la inflación', c.pp, (0.1 - (1.03 * 1.01 - 1)) * 100);
+eq('variación real', c.real, 1.1 / (1.03 * 1.01) - 1);
+eq('un solo mes: no compara', E.comparar({ '2026-03': 1 }, 12, '2026-03', ipc), null);
+const t = E.tasaReal(0.365, 0.02);
+eq('plazo fijo: tasa mensual', t.mensual, 0.03); eq('plazo fijo: tasa real', t.real, 1.03 / 1.02 - 1);
+S.replaceState(S.emptyState());
+for (const [ym, v] of Object.entries(ipc)) S.upsert('ipc', { id: ym, valor: v });
+const r = S.upsert('recurrentes', { clase: 'fijo', desc: 'Alquiler', monto: 100000 });
+S.upsert('movs', { recurrenteId: r.id, clase: 'fijo', monto: 100000, fecha: '2026-01-05', estado: 'pagado' });
+S.upsert('movs', { recurrenteId: r.id, clase: 'fijo', monto: 120000, fecha: '2026-03-05', estado: 'pagado' });
+S.upsert('movs', { clase: 'ingreso', deQuien: 'april', categoriaId: 'cat_ingreso_sueldo', monto: 500000, fecha: '2026-01-01' });
+S.upsert('movs', { clase: 'ingreso', deQuien: 'april', categoriaId: 'cat_ingreso_sueldo', monto: 520000, fecha: '2026-03-01' });
+const a = E.comparar({ '2026-01': 100000, '2026-03': 120000 }, 12, '2026-03', E.mapaIPC());
+eq('usa el IPC de la app', a.inflacion, 1.03 * 1.01 - 1);
+console.log(`\n${ok} OK, ${bad} fallas`); process.exit(bad ? 1 : 0);

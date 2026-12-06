@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.6.0 — 2026-12-06
+- **Inflación y economía** (antes "Inflación"): indicadores de argentinadatos.com (inflación mensual, interanual y acumulada del año, riesgo país, brecha MEP/oficial, plazos fijos por banco con su tasa real) y **aumentos vs. inflación** de cada fijo mensual y de cada ingreso en los últimos 12 meses. El IPC oficial completa solo la tabla (lo cargado a mano no se pisa).
+- Tabla de inflación: un mes sin gastos cargados ya no figura como baja del 100 %, y el aviso de IPC faltante no cuenta los meses que el INDEC todavía no publicó.
+- **Actualizaciones:** el código se revalida siempre contra GitHub Pages y la app se recarga sola cuando llega una versión nueva.
+- **Zoom:** bloqueo reforzado del pellizco en iPhone.
+
 ## 1.5.0 — 2026-12-06
 - **Lectura de capturas:** las capturas en resolución completa del iPhone se achican a 800 px antes del OCR (leía un dígito de más en los importes); si un importe sale mal formado se relee. Los pagos detectan el movimiento aunque falte el rótulo "Movimiento", el importe se puede corregir en la revisión y avisa si supera el total del resumen.
 - **Control del resumen sin diferencias falsas:** al importar el resumen se guardan los impuestos reales (IVA, percepciones, sellos) y se usan en lugar de los estimados.

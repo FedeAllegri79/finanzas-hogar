@@ -380,11 +380,13 @@ export function inflacionTabla() {
   if (!conDatos.length) return [];
   const meses = D.range(conDatos[0], conDatos[conDatos.length - 1]); // meses calendario contiguos
   let idx = 100, prev = null, incompleto = false;
+  const ultimoIPC = Object.keys(ipc).filter((m) => ipc[m] != null).sort().pop() || '';
   return meses.map((ym, k) => {
     const r = resumenMes(ym, 'hogar');
-    if (k > 0) { if (ipc[ym] != null) idx *= 1 + ipc[ym]; else incompleto = true; }
-    const varG = prev && prev.gastos ? r.gastos / prev.gastos - 1 : null;
-    const varI = prev && prev.ingresos ? r.ingresos / prev.ingresos - 1 : null;
+    // Falta un IPC solo si es de un mes ya publicado (el INDEC lo publica a mediados del mes siguiente)
+    if (k > 0) { if (ipc[ym] != null) idx *= 1 + ipc[ym]; else if (ym <= ultimoIPC) incompleto = true; }
+    const varG = prev && prev.gastos && r.gastos ? r.gastos / prev.gastos - 1 : null; // un mes sin gastos cargados no es una baja del 100 %
+    const varI = prev && prev.ingresos && r.ingresos ? r.ingresos / prev.ingresos - 1 : null;
     const realG = r.gastos ? r.gastos / (idx / 100) : null;
     const row = { ym, ipc: ipc[ym] ?? null, idx, acum: idx / 100 - 1, incompleto: k > 0 && incompleto, gastos: r.gastos, ingresos: r.ingresos, varG, varI, ppG: varG != null && ipc[ym] != null ? (varG - ipc[ym]) * 100 : null, realG, ganaron: varI != null && ipc[ym] != null ? varI >= ipc[ym] : null };
     row.varReal = prev?.realG && realG ? realG / prev.realG - 1 : null;
