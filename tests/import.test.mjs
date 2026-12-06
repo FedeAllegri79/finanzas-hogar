@@ -197,6 +197,21 @@ eq('recapturas: nada nuevo', plan.flatMap((g) => g.items).filter((i) => i.inclui
 // El "SU PAGO" del resumen siguiente reconoce el pago cargado por captura (fecha ±3 días)
 const prox = parsear(pag(VISA[0].join('\n').replace('29-Oct-26  11-Nov-26  26-Nov-26  04-Dic-26  30-Dic-26  08-Ene-27', '26-Nov-26  04-Dic-26  30-Dic-26  08-Ene-27  28-Ene-27  05-Feb-27').replace('11-11-26  SU PAGO EN PESOS  -8.000,00', '05-12-26  SU PAGO EN PESOS  -2.000,00')), 'visa-ene');
 eq('SU PAGO ya cargado por captura', construirPlan([prox])[0].items.find((i) => i.tipo === 'pagos').incluir, false);
+// "Detalle del pago" de Mercado Pago: crea las compras que no estaban y no duplica las cargadas
+const DET = pag(`Detalle del pago\nVence el 11 de enero\ne» Juego De Ollas Ac... $3.333,33\n== +2 Solicitado el 12 de noviembre Cuota 2 de 3\nUy == Lampara De Pie Mo... $1.000,00\nES Solicitado el 20 de octubre Cuota 3 de 6\nTotal a pagar $ 4.333%*`);
+const dp = parsear(DET, 'det', '2026-12-06');
+eq('Detalle del pago: vencimiento del año que viene', `${dp.tipo} ${dp.venc}`, 'mpDetallePago 2027-01-11');
+eq('Detalle del pago: compras', dp.items.map((x) => `${x.nombre}|${x.fecha}|${x.cuota}|${x.n}/${x.N}`).join(' ; '), 'Juego De Ollas Ac|2026-11-12|3333.33|2/3 ; Lampara De Pie Mo|2026-10-20|1000|3/6');
+const pdp = construirPlan([dp]).flatMap((g) => g.items);
+eq('Detalle del pago: la ya cargada (nombre genérico) recibe el nombre; la otra es nueva', pdp.map((i) => i.estado).join(' / '), 'pone el nombre / nuevo');
+aplicarPlan(construirPlan([dp]));
+const lam = S.live('movs').find((m) => /Lampara/.test(m.desc));
+eq('compra nueva: total, cuotas y primer vencimiento', `${lam.monto} ${lam.cuotas} ${lam.primerResumen}`, '6000 6 2026-11');
+eq('sin duplicar la compra que ya estaba', S.live('movs').filter((m) => m.tarjetaId === mcT.id).length, 2);
+// Pago mayor que las cuotas cargadas: la diferencia va aparte, no infla las compras
+S.upsert('resumenes', { ...S.live('resumenes').find((r) => r.id === `${mcT.id}_2026-12`), pagos: [{ id: 'x', fecha: '2026-12-05', ars: 10000, usd: 0 }] });
+const rmc = C.resumenTarjeta(mcT, '2026-12');
+eq('pago con cuotas de compras no cargadas', `${Math.round(rmc.noCargadas * 100) / 100} ${Math.round(rmc.items.filter((i) => !i.virtual).reduce((a, i) => a + i.ars, 0) * 100) / 100}`, `${Math.round((10000 - 3333.33 - 1000) * 100) / 100} 4333.33`);
 // Faltantes y calendario
 S.upsert('recurrentes', { id: 'r_gim', clase: 'fijo', desc: 'Gimnasio', monto: 1000, dia: 15, medio: 'transferencia', activo: true, desde: '2026-12', pago: 'fede', deQuien: 'fede' });
 eq('faltantes de diciembre: solo el gimnasio', faltantesMes('2026-12').map((f) => f.titulo).join(), 'Gimnasio');

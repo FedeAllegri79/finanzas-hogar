@@ -55,7 +55,7 @@ export function vImportar(el) {
           <li>Resúmenes de tarjeta Visa y Mastercard (Galicia)</li>
           <li>Capturas de <b>Detalle</b> de la app Galicia: pagos de tarjeta (varios por resumen) y transferencias que te hacen</li>
           <li>Comprobantes de servicios, transferencias y compra/venta de dólares (Galicia)</li>
-          <li>Mercado Pago › Créditos: la compra, su "Detalle de las cuotas" y el comprobante de pago</li>
+          <li>Mercado Pago › Créditos: el <b>Detalle del pago</b> (todas las cuotas del mes) y el comprobante de pago</li>
           <li>Tasas municipales pagadas</li></ul>
         <label class="btn" style="text-align:center">Elegir archivos<input type="file" id="files" accept="application/pdf,image/*" multiple hidden></label>
         <div class="note">Antes de guardar vas a ver todo lo detectado para revisarlo. Lo que corrijas (categoría, de quién) se recuerda para la próxima vez.</div></div>

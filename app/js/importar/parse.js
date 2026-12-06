@@ -67,6 +67,14 @@ export function montoSup(s) {
   const ent = Number(m[1].replace(/\./g, '')), c = m[2] || m[3];
   return { valor: c ? ent + Number(c) / 100 : ent, exacto: !!c };
 }
+/** Fecha sin año que puede ser futura (vencimientos): el año que la deja más cerca de hoy. */
+export function fechaCercana(dia, mes, hoy) {
+  const m = MESES[norm(String(mes)).slice(0, 3)];
+  if (!m || !dia) return null;
+  const h = hoy || new Date().toISOString().slice(0, 10), y = Number(h.slice(0, 4));
+  const c = [y - 1, y, y + 1].map((yy) => `${yy}-${pad(m)}-${pad(dia)}`);
+  return c.sort((a, b) => Math.abs(new Date(a) - new Date(h)) - Math.abs(new Date(b) - new Date(h)))[0];
+}
 const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const texto = (paginas) => paginas.map((p) => p.join('\n')).join('\n');
 
@@ -76,6 +84,7 @@ export function detectar(paginas) {
   if (/resumen de tarjeta de credito|tarjeta credito\s+(visa|mastercard)/.test(t) && /total a pagar/.test(t)) return 'resumen';
   if (/(compra|venta) de dolares/.test(t) && /cotizacion/.test(t) && /monto (debitado|acreditado)/.test(t)) return 'dolares';
   if (/creditos de mercado pago/.test(t) && /capital/.test(t)) return 'mpPago';
+  if (/detalle del pago/.test(t) && /solicitado el/.test(t) && /cuota \d+ de \d+/.test(t)) return 'mpDetallePago';
   if (/solicitaste\s*\$/.test(t) && /(pagaste|falta pagar)/.test(t)) return 'mpCompra';
   if (/detalle de las cuotas/.test(t) && /\d\s*de\s*\d/.test(t)) return 'mpCuotas';
   if ((/^movimiento$/m.test(t) || /^(pago tarjeta|credito transferencia|transferencia de terceros)/m.test(t)) && /(bito|dito|pago tarjeta|transferencia)/.test(t) && /\d{2}\/\d{2}\/\d{2}/.test(t)) return 'movimiento';
@@ -86,7 +95,7 @@ export function detectar(paginas) {
 }
 const LECTORES = {
   resumen: parseResumen, pago: parsePago, transferencia: parseTransferencia, tasa: parseTasa,
-  dolares: parseDolares, mpPago: parseMpPago, mpCompra: parseMpCompra, mpCuotas: parseMpCuotas, movimiento: parseMovimiento,
+  dolares: parseDolares, mpPago: parseMpPago, mpDetallePago: parseMpDetallePago, mpCompra: parseMpCompra, mpCuotas: parseMpCuotas, movimiento: parseMovimiento,
 };
 /** hoy (AAAA-MM-DD) se usa para deducir el año de las fechas que vienen sin año (capturas de Mercado Pago). */
 export function parsear(paginas, nombre = '', hoy) {
@@ -329,4 +338,22 @@ export function parseMpCuotas(paginas) {
     cuotas.push({ n: Number(m[1]), N: Number(m[2]), monto: parseMonto(m[3]), venc: /vence/i.test(sig) ? parseFecha(sig) : null, pagada: /pagad/i.test(sig) });
   });
   return { tipo: 'mpCuotas', cuotas, N: Math.max(0, ...cuotas.map((c) => c.N)), cuota: cuotas[0]?.monto ?? null };
+}
+
+/* ====================== Mercado Pago · "Detalle del pago" (todas las cuotas de un vencimiento) ====================== */
+// "Vence el 11 de enero" y, por compra: "<nombre> $1.234,56" + "Solicitado el 12 de noviembre Cuota 2 de 3".
+export function parseMpDetallePago(paginas, hoy) {
+  const L = paginas.flat().map((l) => l.trim()).filter(Boolean);
+  const v = L.join('\n').match(/Vence el (\d{1,2}) de ([a-zé]+)/i);
+  const venc = v ? fechaCercana(Number(v[1]), v[2], hoy) : null;
+  const items = [];
+  L.forEach((l, i) => {
+    const sig = L[i + 1] || '';
+    const q = sig.match(/Solicitado el (\d{1,2}) de ([a-zé]+).*?Cuota (\d+) de (\d+)/i);
+    const m = l.match(/\$\s?([\d.]+,\d{2})\s*$/);
+    if (!q || !m) return;
+    const nombre = l.slice(0, m.index).replace(/^[^A-Za-zÁÉÍÓÚÑáéíóúñ]*(?:[A-Za-z]{1,2}\W+)*(?=[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2})/, '').replace(/\.{2,}|…/g, '').trim();
+    items.push({ nombre, fecha: fechaSinAnio(Number(q[1]), q[2], hoy), cuota: parseMonto(m[1]), n: Number(q[3]), N: Number(q[4]) });
+  });
+  return { tipo: 'mpDetallePago', venc, items };
 }

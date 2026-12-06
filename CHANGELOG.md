@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.6.1 — 2026-12-06
+- **Mercado Pago "Detalle del pago":** una sola captura carga todas las compras del vencimiento con su nombre real, cuota y "Cuota n de N"; reconoce las ya cargadas (y les pone el nombre si tenían uno genérico).
+- **Mercado Crédito:** si un pago incluye cuotas de compras que no están en la app (por ejemplo, las últimas cuotas de compras viejas), la diferencia se muestra aparte como "Cuotas de compras no cargadas" en vez de inflar las compras cargadas.
+
 ## 1.6.0 — 2026-12-06
 - **Inflación y economía** (antes "Inflación"): indicadores de argentinadatos.com (inflación mensual, interanual y acumulada del año, riesgo país, brecha MEP/oficial, plazos fijos por banco con su tasa real) y **aumentos vs. inflación** de cada fijo mensual y de cada ingreso en los últimos 12 meses. El IPC oficial completa solo la tabla (lo cargado a mano no se pisa).
 - Tabla de inflación: un mes sin gastos cargados ya no figura como baja del 100 %, y el aviso de IPC faltante no cuenta los meses que el INDEC todavía no publicó.

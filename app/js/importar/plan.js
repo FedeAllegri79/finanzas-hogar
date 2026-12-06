@@ -71,7 +71,7 @@ const r2 = (x) => Math.round(x * 100) / 100;
 /* ======================= Construir la propuesta ======================= */
 /** Devuelve [{doc, titulo, items:[...], avisos:[]}] — cada item es editable antes de aplicar. */
 let lote = null; // lo que se va creando en esta importación (tarjetas nuevas), para que los demás documentos lo encuentren
-const ORDEN = { resumen: 0, mpCompra: 1, mpCuotas: 1, pagoTarjeta: 2, mpPago: 3 };
+const ORDEN = { resumen: 0, mpCompra: 1, mpCuotas: 1, mpDetallePago: 2, pagoTarjeta: 2, mpPago: 3 };
 export function construirPlan(docs) {
   const grupos = [];
   lote = { tarjetas: [], mc: [] };
@@ -88,6 +88,7 @@ export function construirPlan(docs) {
     else if (doc.tipo === 'mpCompra') grupos.push(planMpCompra(doc, pares.get(doc)));
     else if (doc.tipo === 'mpCuotas') { if (![...pares.values()].includes(doc)) grupos.push(planMpCompra(null, doc)); }
     else if (doc.tipo === 'mpPago') grupos.push(planMpPago(doc));
+    else if (doc.tipo === 'mpDetallePago') grupos.push(planMpDetallePago(doc));
     else if (doc.tipo === 'movimiento') grupos.push({ doc, titulo: doc.desc || doc.archivo, items: [], avisos: ['Leí el movimiento pero no sé qué es: por ahora reconozco pagos de tarjeta y transferencias recibidas. Cargalo a mano.'] });
     else grupos.push({ doc, titulo: doc.archivo, items: [], avisos: ['No reconozco este documento. Leo resúmenes de tarjeta, comprobantes y capturas de "Detalle" de Banco Galicia, compra/venta de dólares, tasas municipales y capturas de Créditos de Mercado Pago.'] });
   }
@@ -241,6 +242,13 @@ function cuentaMC() {
   lote?.tarjetas.push(n);
   return { t: n, nueva: true };
 }
+/** Compra de Mercado Crédito ya cargada (o en este lote): misma fecha de solicitud (±2 días) y misma cuota. */
+function compraMC(tid, fecha, cuota) {
+  if (!fecha || !cuota) return null;
+  const parecida = (f, c) => Math.abs(D.daysBetween(f, fecha)) <= 2 && Math.abs(c - cuota) < 1;
+  return live('movs').find((m) => m.tarjetaId === tid && parecida(m.fecha, num(m.monto) / Math.max(1, num(m.cuotas)))) || (lote?.mc || []).find((x) => parecida(x.fecha, x.cuota)) || null;
+}
+const nombreGenerico = (d) => /^Compra (de \d+ productos?|con Mercado Cr[eé]dito)$/i.test(String(d || '').trim());
 function emparejarMp(compras, cuotas) {
   const pares = new Map(), usadas = new Set();
   for (const c of compras) {
@@ -265,10 +273,10 @@ function planMpCompra(doc, cq) {
   if (!pend) avisos.push('Supuse que la primera cuota vence el mes siguiente a la compra.');
   const fecha = doc?.fecha || (primer ? `${D.addMonths(primer, -1)}-15` : D.today());
   const id = `imp_mc_${fecha}_${Math.round(doc?.solicitado || montoTotal || 0)}`;
-  const dup = state.movs.find((m) => m.id === id && !m.deleted);
+  const dup = state.movs.find((m) => m.id === id && !m.deleted) || compraMC(t.id, fecha, cuota);
   const interes = doc?.solicitado && montoTotal ? montoTotal - doc.solicitado : null;
   const titulo = doc?.titulo || 'Compra con Mercado Crédito';
-  if (!dup && N && primer) lote?.mc.push({ primerResumen: primer, cuotas: N });
+  if (!dup && N && primer) lote?.mc.push({ primerResumen: primer, cuotas: N, fecha, cuota });
   return {
     doc: doc || cq, titulo: `Mercado Crédito · ${titulo}`, avisos, tarjetaNueva: nueva ? t : null,
     items: [{
@@ -278,6 +286,26 @@ function planMpCompra(doc, cq) {
       mov: { id, fecha, monto: montoTotal, moneda: 'ARS', medio: 'tarjeta', tarjetaId: t.id, primerResumen: primer, tipoConsumo: 'local', pago: t.titular || whoAmI(), estado: 'pagado', solicitado: doc?.solicitado || null, importado: (doc || cq).archivo },
     }],
   };
+}
+/** "Detalle del pago": cada compra que vence ese mes, con su nombre, cuota y "Cuota n de N". Es la captura más completa. */
+function planMpDetallePago(doc) {
+  const { t, nueva } = cuentaMC();
+  const avisos = nueva ? ['Se va a crear la cuenta "Mercado Crédito" (aparte de las tarjetas Galicia; vence el día 11).'] : [];
+  if (!doc.items.length) avisos.push('No pude leer las compras de la captura.');
+  const ymV = D.ym(doc.venc || D.today());
+  const items = doc.items.map((x) => {
+    const ya = compraMC(t.id, x.fecha, x.cuota);
+    const renombrar = ya?.id && nombreGenerico(ya.desc) && x.nombre ? ya.id : null;
+    const primer = D.addMonths(ymV, -(x.n - 1));
+    if (!ya) lote?.mc.push({ primerResumen: primer, cuotas: x.N, fecha: x.fecha, cuota: x.cuota });
+    return {
+      tipo: 'mcCompra', incluir: !ya || !!renombrar, estado: renombrar ? 'pone el nombre' : ya ? 'ya cargado' : 'nuevo', titulo: x.nombre || 'Compra con Mercado Crédito', desc: x.nombre || 'Compra con Mercado Crédito', renombrarId: renombrar,
+      detalle: `solicitada ${D.fmt(x.fecha)} · cuota ${x.n} de ${x.N} · 1ª cuota ${D.monthLabel(primer, true)}`,
+      monto: r2(x.cuota * x.N), moneda: 'ARS', cuotas: x.N, cuota: x.cuota, clase: 'variable', categoriaId: 'cat_variable_otros_variables', deQuien: whoAmI(),
+      mov: { id: `imp_mc_${x.fecha}_${Math.round(x.cuota * 100)}`, fecha: x.fecha, monto: r2(x.cuota * x.N), moneda: 'ARS', medio: 'tarjeta', tarjetaId: t.id, primerResumen: primer, tipoConsumo: 'local', pago: t.titular || whoAmI(), estado: 'pagado', importado: doc.archivo },
+    };
+  });
+  return { doc, titulo: `Mercado Crédito · cuotas que vencen en ${D.monthLabel(ymV)}`, avisos, tarjetaNueva: nueva ? t : null, items };
 }
 function planMpPago(doc) {
   const { t, nueva } = cuentaMC();
@@ -383,6 +411,8 @@ export function aplicarPlan(grupos) {
           }
         }
         n++;
+      } else if (it.tipo === 'mcCompra' && it.renombrarId) {
+        const m = byId('movs', it.renombrarId); if (m) upsert('movs', { ...m, desc: it.desc, categoriaId: it.categoriaId, deQuien: it.deQuien }); n++;
       } else if (it.tipo === 'mcCompra') {
         asegurarTarjeta(it.mov.tarjetaId);
         const N = Math.max(1, Math.round(num(it.cuotas)) || 1);

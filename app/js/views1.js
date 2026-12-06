@@ -242,6 +242,7 @@ function vTarjetaDetalle(el, t) {
         ${t.tipo === 'credito' ? '' : `<tr><td>${rs.impReal ? 'Impuestos (del resumen)' : 'Impuestos estimados'}</td><td class="r money">${fmt.ars(rs.impARS, true)}${rs.impUSD ? ' + ' + fmt.usd(rs.impUSD) : ''}</td></tr>`}
         ${rs.sellos ? `<tr><td>Sellos</td><td class="r money">${fmt.ars(rs.sellos, true)}</td></tr>` : ''}
         ${rs.intereses ? `<tr><td>Intereses / cargos + IVA</td><td class="r money">${fmt.ars(rs.intereses, true)}</td></tr>` : ''}
+        ${rs.noCargadas ? `<tr><td>Cuotas de compras no cargadas<div class="tiny mut">el pago incluyó cuotas de compras que no están en la app</div></td><td class="r money">${fmt.ars(rs.noCargadas, true)}</td></tr>` : ''}
         <tr><td><b>Estimado ARS</b></td><td class="r money"><b>${fmt.ars(rs.estimadoARS, true)}</b></td></tr>
         ${rs.hayReal ? `<tr><td><b>Resumen real</b></td><td class="r money"><b>${fmt.ars(rs.r.realARS, true)}${num(rs.r.realUSD) ? ' + ' + fmt.usd(rs.r.realUSD) : ''}</b></td></tr>
         <tr><td>Control</td><td class="r">${rs.control.ok ? '<span class="badge ok">✓ Coincide</span>' : `<span class="badge bad">⚠ Revisar</span><div class="tiny mut">Dif. ${fmt.ars(rs.control.difARS, true)}${rs.control.difUSD ? ' / ' + fmt.usd(rs.control.difUSD) : ''}</div>`}</td></tr>` : ''}

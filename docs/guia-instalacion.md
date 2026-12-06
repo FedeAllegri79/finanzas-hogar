@@ -62,7 +62,7 @@ Qué se puede subir:
 - **Pago de tarjeta:** en la app Galicia, tocá el movimiento "PAGO TARJETA…" y sacá captura del **Detalle**. Si pagaste en partes, subí todas.
 - **Transferencia de April:** captura del **Detalle** del crédito en tu cuenta.
 - **Dólares:** Online Banking → movimiento de compra/venta → descargá el PDF "Detalle de la operación".
-- **Mercado Pago → Créditos:** captura de cada compra, de su **Detalle de las cuotas** (para el importe exacto) y del comprobante de pago.
+- **Mercado Pago → Créditos:** cada mes, la captura de **Detalle del pago** (Créditos → próximo vencimiento: lista todas las compras con su cuota y "Cuota n de N") y, cuando pagues, el **comprobante del pago**. Con eso alcanza; la captura de cada compra es opcional.
 
 Después de guardar, la pantalla muestra qué fijos y tarjetas del mes siguen sin comprobante. El botón **Vencimientos al calendario** descarga un archivo; abrilo y tocá **Agregar todo**.
 

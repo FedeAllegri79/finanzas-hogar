@@ -126,9 +126,15 @@ function resumenTarjeta0(t, ym) {
   // Reparto del gasto del mes entre los consumos (proporcional a cuota + impuesto, en ARS)
   const eq = items.map((i) => (i.cuota + (impReal ? 0 : i.imp)) * (i.moneda === 'USD' ? tc : 1));
   const tot = sum(eq);
-  const partes = items.map((i, k) => ({ ...i, ars: tot > 0 ? (gastoMes * eq[k]) / tot : 0 }));
-  if (tot === 0 && gastoMes > 0) partes.push({ m: { deQuien: t.titular || 'compartido', categoriaId: 'cat_tarjeta_cargos', desc: 'Cargos e intereses' }, ars: gastoMes, virtual: true });
-  return { t, ym, tc, items: partes, cuotasARS, cuotasUSD, impARS, impUSD, impReal: !!impReal, sellos, intereses, estimadoARS, hayReal, r, pagos, pagadoARS, pagadoUSD, costoPago, saldoSinPagar, gastoMes, control, estado };
+  // Mercado Crédito: si se pagó más que las cuotas cargadas (cuotas de compras viejas que no están en la app),
+  // la diferencia va aparte en vez de inflar las compras cargadas
+  const credito = t.tipo === 'credito';
+  const exceso = credito && pagos.length ? Math.max(0, gastoMes - tot) : 0;
+  const base = exceso > 1 ? tot : gastoMes;
+  const partes = items.map((i, k) => ({ ...i, ars: tot > 0 ? (base * eq[k]) / tot : 0 }));
+  if (exceso > 1 && tot > 0) partes.push({ m: { deQuien: t.titular || 'compartido', categoriaId: 'cat_fijo_cuotas_prestamos', desc: 'Cuotas de compras no cargadas' }, ars: exceso, virtual: true });
+  if (tot === 0 && gastoMes > 0) partes.push({ m: { deQuien: t.titular || 'compartido', categoriaId: credito ? 'cat_fijo_cuotas_prestamos' : 'cat_tarjeta_cargos', desc: credito ? 'Cuotas de compras no cargadas' : 'Cargos e intereses' }, ars: gastoMes, virtual: true });
+  return { t, ym, tc, items: partes, noCargadas: partes.filter((p) => p.virtual && credito).reduce((a, p) => a + p.ars, 0), cuotasARS, cuotasUSD, impARS, impUSD, impReal: !!impReal, sellos, intereses, estimadoARS, hayReal, r, pagos, pagadoARS, pagadoUSD, costoPago, saldoSinPagar, gastoMes, control, estado };
 }
 export function proximoVenc(t, hoy = D.today()) {
   let ym = D.ym(hoy);
