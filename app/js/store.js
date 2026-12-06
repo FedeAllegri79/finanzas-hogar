@@ -186,7 +186,7 @@ function idb() {
     r.onerror = () => rej(r.error);
   });
 }
-async function idbSet(key, val) {
+export async function idbSet(key, val) {
   const db = await idb();
   return new Promise((res, rej) => {
     const tx = db.transaction(STORE, 'readwrite');
@@ -195,7 +195,7 @@ async function idbSet(key, val) {
     tx.onerror = () => rej(tx.error);
   });
 }
-async function idbGet(key) {
+export async function idbGet(key) {
   const db = await idb();
   return new Promise((res, rej) => {
     const tx = db.transaction(STORE, 'readonly');

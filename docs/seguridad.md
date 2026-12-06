@@ -38,3 +38,10 @@
 - Quien tenga un teléfono **desbloqueado** puede abrir la app. Usen bloqueo del teléfono.
 - El token y la contraseña quedan guardados en el teléfono para no pedirlos en cada uso. Si se pierde un teléfono, borrá el token (ver la guía).
 - La contraseña no se puede recuperar.
+
+## Consultorio
+
+- Los datos de pacientes se cifran con una **contraseña distinta** a la del hogar (AES-256-GCM, PBKDF2-SHA256) y viven en `datos/consultorio.enc.json` y `datos/consultorio/comp/*.enc.json` del repositorio privado.
+- El otro teléfono tiene acceso al repositorio pero no a esa contraseña: no puede leerlos.
+- No se guarda información clínica: nombre, documento para la factura, pagadores, cobros, comprobantes y número de factura.
+- Al hogar solo pasa el total cobrado de cada mes, sin nombres.

@@ -23,8 +23,8 @@ const statusListeners = new Set();
 export const onSyncStatus = (fn) => statusListeners.add(fn);
 const setStatus = (p) => { Object.assign(syncStatus, p); statusListeners.forEach((fn) => fn(syncStatus)); };
 
-class Conflict extends Error {}
-async function gh(path, opts = {}) {
+export class Conflict extends Error {}
+export async function gh(path, opts = {}) {
   const r = await fetch(API + path, {
     ...opts,
     headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${syncCfg.token}`, 'X-GitHub-Api-Version': '2022-11-28', ...(opts.body ? { 'Content-Type': 'application/json' } : {}) },
@@ -41,19 +41,19 @@ async function gh(path, opts = {}) {
 const toB64 = (s) => { const b = new TextEncoder().encode(s); let o = ''; for (let i = 0; i < b.length; i += 0x8000) o += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(o); };
 const fromB64 = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), (c) => c.charCodeAt(0)));
 
-/** Lee el archivo cifrado del repositorio. Devuelve {env, sha} o null si todavía no existe. */
-async function readRemote() {
-  const f = await gh(`/repos/${syncCfg.repo}/contents/${PATH}`);
+/** Lee un archivo cifrado del repositorio. Devuelve {env, sha} o null si todavía no existe. */
+export async function readRemote(path = PATH) {
+  const f = await gh(`/repos/${syncCfg.repo}/contents/${path}`);
   if (!f) return null;
   let b64 = f.content;
   if (!b64 || f.encoding === 'none') b64 = (await gh(`/repos/${syncCfg.repo}/git/blobs/${f.sha}`)).content; // archivos > 1 MB
   return { env: JSON.parse(fromB64(b64)), sha: f.sha };
 }
-async function writeRemote(obj, prev) {
-  const env = await encryptJSON(obj, syncCfg.pass, prev?.env?.salt);
+export async function writeRemote(obj, prev, path = PATH, pass = syncCfg.pass) {
+  const env = await encryptJSON(obj, pass, prev?.env?.salt);
   const body = { message: `sync: ${whoAmI()} ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`, content: toB64(JSON.stringify(env, null, 1)) };
   if (prev?.sha) body.sha = prev.sha;
-  await gh(`/repos/${syncCfg.repo}/contents/${PATH}`, { method: 'PUT', body: JSON.stringify(body) });
+  await gh(`/repos/${syncCfg.repo}/contents/${path}`, { method: 'PUT', body: JSON.stringify(body) });
 }
 
 /** Primer enlace del teléfono: verifica acceso, que el repo sea privado y la contraseña. Si el archivo no existe, lo crea (solo si se confirma). */

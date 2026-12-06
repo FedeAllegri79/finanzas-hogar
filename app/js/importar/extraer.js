@@ -56,6 +56,18 @@ export async function textoPDF(data, { base = '.', lib = null } = {}) {
   return paginas;
 }
 
+/** Primera página de un PDF dibujada en un canvas (para guardar el comprobante como imagen). */
+export async function canvasPDF(data, { base = '.', escala = 2 } = {}) {
+  const pj = await cargarPdfjs(base);
+  const doc = await pj.getDocument({ data, isEvalSupported: false }).promise;
+  const page = await doc.getPage(1);
+  const vp = page.getViewport({ scale: escala });
+  const cv = document.createElement('canvas');
+  cv.width = vp.width; cv.height = vp.height;
+  await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+  return cv;
+}
+
 let ocrWorker = null;
 /** OCR de una imagen (comprobantes guardados como foto/captura). Usa los archivos locales de vendor/tesseract. */
 export async function textoImagen(blob, { base = '.', progreso } = {}) {

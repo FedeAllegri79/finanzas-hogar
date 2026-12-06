@@ -23,6 +23,7 @@ export const MAS = [
   ['inflacion', 'Inflación', 'Gastos vs. IPC', 'var(--c-inflacion)', 'inflacion'],
   ['recurrentes', 'Fijos mensuales', 'Alquiler, servicios…', 'var(--c-fijos)', 'fijos'],
   ['categorias', 'Categorías', 'Y presupuestos', 'var(--c-variables)', 'cat'],
+  ['consultorio', 'Consultorio', 'Cobros y facturación', 'var(--c-consultorio)', 'consultorio'],
   ['importar', 'Importar', 'Resúmenes y comprobantes', 'var(--c-tarjetas)', 'movs'],
   ['ajustes', 'Ajustes', 'Sync, TC, nombres', 'var(--c-config)', 'config'],
 ];

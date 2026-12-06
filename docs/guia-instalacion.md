@@ -68,6 +68,15 @@ Después de guardar, la pantalla muestra qué fijos y tarjetas del mes siguen si
 
 La primera foto tarda unos segundos más: se prepara el lector de imágenes (queda guardado en el teléfono).
 
+## Consultorio (teléfono de April)
+
+1. **Más → Consultorio → Activar**: elegí una contraseña propia (mínimo 10 caracteres). No es la del hogar y no se puede recuperar.
+2. En **Ajustes del consultorio**, cargá el **punto de venta** y revisá el detalle de la factura.
+3. Cada vez que cobres, **Cargar comprobantes** con la captura o el PDF (Cuenta DNI, Mercado Pago, Galicia). La primera vez de cada paciente elegí "+ Nuevo" o el paciente que corresponda; después se asigna solo.
+4. En **Pacientes**, completá el CUIT para la factura (para menores, el del padre o la madre) y el honorario por sesión.
+5. A fin de mes, tocá cada paciente: están los datos para Comprobantes en línea con botón **Copiar**. Después, **Marcar facturada**.
+6. **PDF con comprobantes** arma el reporte del mes para guardar o mandar.
+
 ## Si algo pasa
 
 | Situación | Qué hacer |

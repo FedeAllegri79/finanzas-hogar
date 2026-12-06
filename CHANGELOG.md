@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.4.0 — 2026-12-06
+- **Consultorio** (Más → Consultorio), para los cobros de pacientes de April:
+  - Espacio aparte con **contraseña propia**, cifrado en `datos/consultorio.enc.json`; cada comprobante va en su propio archivo cifrado. Desde el otro teléfono no se puede leer.
+  - Lee comprobantes de transferencias recibidas de **Cuenta DNI**, **Mercado Pago** y **Galicia** (foto o PDF). Reconoce a quien paga por DNI/CUIT y asigna el cobro a su paciente (sirve para menores que pagan los padres).
+  - Por mes y paciente: total cobrado y **datos para Comprobantes en línea** (Factura C, Servicios, período del mes, consumidor final con CUIT, detalle "Sesiones de psicoterapia individual - Mes Año") con botones para copiar. Marcar como facturada.
+  - **Reporte del mes** en PDF (resumen + todos los comprobantes) y CSV.
+  - Al hogar pasa solo el total cobrado de cada mes como ingreso de April (se puede desactivar).
+
 ## 1.3.0 — 2026-12-06
 - **Pagos de tarjeta por captura:** la captura de *Detalle* de la app Galicia (débito automático u operación) se suma como pago del resumen que corresponde; acepta varios pagos por resumen. Si se debitó el saldo en dólares ("SALDO EN USD COTIZACION"), se registra en USD con ese TC. El "SU PAGO" del resumen siguiente reconoce el pago ya cargado (mismo importe, fecha ±3 días). En la tarjeta, **Registrar pago** ofrece subir capturas o cargar a mano.
 - **Mercado Crédito:** cuenta propia de compras en cuotas, aparte de las tarjetas Galicia. Lee la captura de la compra, su "Detalle de las cuotas" y el comprobante de pago (capital, interés e IVA). Cada compra se puede asignar a Fede, April o compartida.
