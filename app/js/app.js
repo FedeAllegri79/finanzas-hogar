@@ -12,7 +12,7 @@ import { vImportar } from './views4.js';
 import { vConsultorio } from './consultorio/vista.js';
 import { formMov, formTarjeta, formPrestamo, formAhorro, formMeta, formViaje, formAuto, formRecurrente, formCategoria, formActivo, formTransf } from './forms.js';
 
-window.APP_VERSION = '1.6.1';
+window.APP_VERSION = '1.6.2';
 
 const VIEWS = {
   resumen: { t: 'Resumen', f: vResumen, mes: true, tab: 'resumen' },

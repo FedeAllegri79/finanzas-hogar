@@ -154,13 +154,21 @@ export function saldoCuotasPendiente(t) {
     if (!esTarjeta(m) || m.tarjetaId !== t.id) continue;
     const n = Math.max(1, num(m.cuotas) || 1), f = primerResumen(m);
     const restantes = Math.max(0, Math.min(n, n - D.diffMonths(f, cur) - 1));
+    // (cuotas que vencen después del mes actual; la del mes actual se muestra en el resumen del mes)
     tot += (num(m.monto) / n) * restantes * (m.moneda === 'USD' ? tc : 1);
   }
   return tot;
 }
 export function estadoCuotas(m) {
   const n = Math.max(1, num(m.cuotas) || 1), f = primerResumen(m), cur = D.thisMonth();
-  const pagadas = Math.max(0, Math.min(n, D.diffMonths(f, cur) + (D.today() >= D.dateIn(cur, byId('tarjetas', m.tarjetaId)?.diaVenc || 5) ? 1 : 0)));
+  const t = byId('tarjetas', m.tarjetaId);
+  // Cuotas de meses pasados: pagadas. La del mes actual (o siguientes, si se adelantó el pago): pagada si ya venció
+  // o si el resumen de ese mes tiene pagos que lo cubren (p. ej. Mercado Pago pagado antes del vencimiento).
+  let pagadas = Math.max(0, Math.min(n, D.diffMonths(f, cur)));
+  const cubierto = (ym) => { if (!t) return false; const r = resumenTarjeta(t, ym); return r.pagos.length > 0 && r.saldoSinPagar <= Math.max(1, num(t.tolerancia)); };
+  for (let ym = D.addMonths(f, pagadas); pagadas < n; ym = D.addMonths(ym, 1)) {
+    if ((ym === cur && D.today() >= D.dateIn(cur, t?.diaVenc || 5)) || cubierto(ym)) pagadas++; else break;
+  }
   return { n, pagadas, restantes: n - pagadas, ultimo: D.addMonths(f, n - 1), primero: f, saldo: (num(m.monto) / n) * (n - pagadas) };
 }
 

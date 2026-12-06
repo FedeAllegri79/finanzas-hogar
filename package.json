@@ -1,6 +1,6 @@
 {
   "name": "finanzas-hogar",
-  "version": "1.6.1",
+  "version": "1.6.2",
   "private": true,
   "description": "PWA de finanzas del hogar de Fede y April: gastos, tarjetas, división, préstamos, ahorros e inversiones, con sincronización cifrada.",
   "type": "module",

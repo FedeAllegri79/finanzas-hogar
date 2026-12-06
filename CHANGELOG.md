@@ -1,5 +1,8 @@
 # Cambios
 
+## 1.6.2 — 2026-12-06
+- **Cuotas pagadas:** una cuota cuenta como pagada si ya venció **o si el pago del mes la cubre**. Antes, un pago de Mercado Pago hecho antes del vencimiento (el 5 para el 11) dejaba la cuota como pendiente.
+
 ## 1.6.1 — 2026-12-06
 - **Mercado Pago "Detalle del pago":** una sola captura carga todas las compras del vencimiento con su nombre real, cuota y "Cuota n de N"; reconoce las ya cargadas (y les pone el nombre si tenían uno genérico).
 - **Mercado Crédito:** si un pago incluye cuotas de compras que no están en la app (por ejemplo, las últimas cuotas de compras viejas), la diferencia se muestra aparte como "Cuotas de compras no cargadas" en vez de inflar las compras cargadas.
