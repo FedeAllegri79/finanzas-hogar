@@ -1,0 +1,7 @@
+.DS_Store
+node_modules/
+__pycache__/
+*.log
+# Nunca subir datos ni backups
+*.backup.json
+finanzas-backup-*.json
