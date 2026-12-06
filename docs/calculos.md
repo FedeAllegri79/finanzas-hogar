@@ -82,10 +82,16 @@ Saldo positivo = April le debe a Fede. El saldo acumulado suma todos los meses h
 | S-06 | Token | Fine-grained, solo `finanzas-datos`, permiso Contents | Mínimo acceso | Seguridad | a verificar |
 | S-07 | Préstamo del hogar devuelto por uno solo | Capital + interés devuelto de su bolsillo generan deuda del otro según el método de división | Igual que un gasto compartido | Saldo entre ustedes | a verificar |
 | S-08 | Cartera en USD | Activos en pesos → USD con el CCL del día | Coherente con CEDEARs | Valor de la cartera | a verificar |
+| S-09 | Mercado Crédito: cuotas | Cuotas iguales; total $= c\cdot N$. Sin la captura de cuotas, $N=\mathrm{round}(T/\text{pagado})$ (supone 1 cuota pagada) y 1ª cuota el mes siguiente a la compra | Cuota fija de Mercado Pago | Cuotas por mes | a verificar |
+| S-10 | Mercado Crédito: gasto del mes | Con pago registrado, el gasto del mes es lo pagado y se reparte entre las compras cargadas | Igual que las tarjetas | Gasto por categoría si faltan compras | a verificar |
+| S-11 | Pago de tarjeta por captura | Se asigna al resumen que vence antes de la fecha de cierre siguiente al pago (editable en la revisión) | Pagos entre cierre y vencimiento o con atraso | Estado del resumen | a verificar |
 
 ## Importación
 
 - **Cuotas:** un renglón "cuota n/N" del resumen que vence en el mes $m$ se carga como compra de $N$ cuotas por $N\cdot c$, con primer resumen en $m-(n-1)$. Así la app proyecta las cuotas que faltan y no duplica al importar el mes siguiente (mismo comprobante y fecha de compra).
 - **Total real:** el total a pagar se guarda como "resumen real"; el gasto de la tarjeta en el mes usa ese total (con impuestos y sellos), no el estimado.
 - **Control:** $\sum$ consumos + impuestos del resumen debe igualar el total a pagar; si no, la revisión avisa.
+- **Pago de tarjeta por captura:** con fecha $f$, cierre $c$ y vencimiento $v$: mes de compra $m_c = \mathrm{mes}(f) + [\mathrm{día}(f) > c]$; resumen pagado $= m_c + [v \le c] - 1$. Si se debitó el saldo en USD a la cotización $k$: $\text{USD} = \text{débito}/k$, con $k$ como TC del pago.
+- **Mercado Crédito:** cada compra es un consumo en $N$ cuotas con su 1ª cuota tomada de la lista de cuotas ($m_1 = m_n - (n-1)$). Interés + IVA de la compra $= c\cdot N - \text{solicitado}$ (ya está dentro de las cuotas).
+- **Dólares:** compra → depósito de ahorro en USD con $TC = $ cotización del boleto; venta → retiro.
 - **Seguimiento desde:** antes de ese mes no se cuentan resúmenes de tarjeta ni el saldo entre ustedes.

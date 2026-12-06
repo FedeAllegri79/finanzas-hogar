@@ -1,5 +1,14 @@
 # Cambios
 
+## 1.3.0 — 2026-12-06
+- **Pagos de tarjeta por captura:** la captura de *Detalle* de la app Galicia (débito automático u operación) se suma como pago del resumen que corresponde; acepta varios pagos por resumen. Si se debitó el saldo en dólares ("SALDO EN USD COTIZACION"), se registra en USD con ese TC. El "SU PAGO" del resumen siguiente reconoce el pago ya cargado (mismo importe, fecha ±3 días). En la tarjeta, **Registrar pago** ofrece subir capturas o cargar a mano.
+- **Mercado Crédito:** cuenta propia de compras en cuotas, aparte de las tarjetas Galicia. Lee la captura de la compra, su "Detalle de las cuotas" y el comprobante de pago (capital, interés e IVA). Cada compra se puede asignar a Fede, April o compartida.
+- **Transferencias recibidas:** la captura de una transferencia que te hace April se registra como pago de su parte (baja el saldo entre ustedes) o, si elegís, como ingreso. Se recuerda por CUIT.
+- **Compra y venta de dólares** (PDF "Detalle de la operación"): ahorro en USD al TC del boleto, o "no es ahorro: para pagar la tarjeta en USD" (anota el TC en ese pago).
+- **Débitos automáticos de la tarjeta → fijos mensuales** con la tarjeta: el mes siguiente ya aparecen como estimado y el resumen los completa.
+- **Faltan en el mes:** en Importar, lista de fijos sin comprobante y tarjetas con saldo sin pagar.
+- **Vencimientos al calendario:** archivo .ics con el vencimiento de cada tarjeta y fijo, repetido cada mes y con aviso.
+
 ## 1.2.0 — 2026-12-05
 - **Importar** resúmenes de tarjeta (Visa y Mastercard de Galicia) y comprobantes (pagos de servicios, transferencias, tasas municipales), en **PDF o foto**. Todo se lee en el teléfono (pdf.js + OCR con tesseract.js, sin internet).
 - Del resumen: crea la tarjeta si no existe, carga cada consumo con sus cuotas, los débitos automáticos como fijos, el total real y los pagos del resumen anterior. Avisa si la suma no cuadra con el total.

@@ -58,6 +58,14 @@ Se hace una sola vez. Orden: **1 → 2 → 3 en la compu**, después **4 en el i
 3. Revisá la lista: categoría y "de quién" vienen propuestos. Lo que corrijas se recuerda.
 4. **Guardar**. Si importás el mismo archivo dos veces, no se duplica.
 
+Qué se puede subir:
+- **Pago de tarjeta:** en la app Galicia, tocá el movimiento "PAGO TARJETA…" y sacá captura del **Detalle**. Si pagaste en partes, subí todas.
+- **Transferencia de April:** captura del **Detalle** del crédito en tu cuenta.
+- **Dólares:** Online Banking → movimiento de compra/venta → descargá el PDF "Detalle de la operación".
+- **Mercado Pago → Créditos:** captura de cada compra, de su **Detalle de las cuotas** (para el importe exacto) y del comprobante de pago.
+
+Después de guardar, la pantalla muestra qué fijos y tarjetas del mes siguen sin comprobante. El botón **Vencimientos al calendario** descarga un archivo; abrilo y tocá **Agregar todo**.
+
 La primera foto tarda unos segundos más: se prepara el lector de imágenes (queda guardado en el teléfono).
 
 ## Si algo pasa

@@ -2,7 +2,8 @@
 import { state, live, byId, P } from './store.js';
 import { ctx } from './ctx.js';
 import { D, esc, fmt, num, sum, groupBy } from './util.js';
-import { barChart, stackBar, progress, svg } from './ui.js';
+import { barChart, stackBar, progress, svg, openSheet } from './ui.js';
+import { descargarCalendario } from './calendario.js';
 import { tcMes, tcHoy, CASAS } from './fx.js';
 import * as C from './calc.js';
 import { formMov, formTarjeta, formResumenReal, formPagoTarjeta, fijosPendientes, generarFijos, catName, catColor, O } from './forms.js';
@@ -183,16 +184,27 @@ export function vTarjetas(el) {
         <span class="badge ${rs.estado === 'Pagado' ? 'ok' : rs.estado === 'Pago parcial' ? 'w' : ''}">${esc(rs.estado || '—')}</span></div>
       <div class="kpis" style="margin-top:10px">
         <div class="kpi"><div class="l">Vence ${D.fmt(pv.fecha)} (${pv.dias} d)</div><div class="v money">${fmt.ars(rs.saldoSinPagar)}</div>${rs.cuotasUSD ? `<div class="s">incl. ${fmt.usd(rs.cuotasUSD)}</div>` : ''}</div>
-        <div class="kpi"><div class="l">Cierra ${D.fmt(pc.fecha)}</div><div class="v money">${fmt.ars(enCuotas)}</div><div class="s">en cuotas a futuro</div></div>
+        <div class="kpi"><div class="l">${t.tipo === 'credito' ? 'Cuotas a futuro' : `Cierra ${D.fmt(pc.fecha)}`}</div><div class="v money">${fmt.ars(enCuotas)}</div><div class="s">en cuotas a futuro</div></div>
       </div>
       ${usado != null ? `<div class="small mut" style="margin-top:8px">Límite usado ${fmt.pct(usado, 0)}</div>${progress(usado, usado > num(state.config.alertaCuotasPct) / 100 ? 'var(--neg)' : 'var(--c-tarjetas)')}` : ''}
     </div>`;
-  }).join('') + '<button class="btn" data-act="imp">Importar resumen (PDF)</button><button class="btn ghost" data-act="new">Agregar tarjeta</button>'
+  }).join('') + '<button class="btn" data-act="imp">Importar resumen o capturas de pago</button><button class="btn ghost" data-act="new">Agregar tarjeta</button><button class="btn ghost" data-act="ics">Vencimientos al calendario</button>'
     : `<div class="empty"><b>Sin tarjetas</b>Importá un resumen en PDF y la tarjeta se crea sola, o agregala a mano.</div><button class="btn" data-act="imp">Importar resumen (PDF)</button><button class="btn ghost" data-act="new">Agregar tarjeta</button>`;
   el.onclick = (e) => {
     if (e.target.closest('[data-act="new"]')) return formTarjeta();
     if (e.target.closest('[data-act="imp"]')) return ctx.go('importar');
+    if (e.target.closest('[data-act="ics"]')) return descargarCalendario();
     const c = e.target.closest('[data-t]'); if (c) ctx.go('tarjetas', { id: c.dataset.t }, true);
+  };
+}
+/** Registrar pago: con la captura del pago (recomendado, acepta varias) o a mano. */
+function elegirPago(t, ym, r) {
+  const sh = openSheet({ title: 'Registrar pago', body: `<div class="small" style="margin-bottom:12px">Subí la captura del <b>Detalle</b> del pago (app Galicia${t.tipo === 'credito' ? ' o comprobante de Mercado Pago' : ''}). Si pagaste en partes, elegí todas las capturas juntas: cada una se suma al resumen que corresponde.</div>
+    <button class="btn" data-x="cap">Subir capturas</button><button class="btn ghost" data-x="mano">Cargar a mano</button>` });
+  sh.bd.onclick = (e) => {
+    const x = e.target.closest('[data-x]')?.dataset.x;
+    if (x === 'cap') { sh.close(); ctx.go('importar'); }
+    if (x === 'mano') { sh.close(); formPagoTarjeta(t, ym, r); }
   };
 }
 function vTarjetaDetalle(el, t) {
@@ -212,14 +224,14 @@ function vTarjetaDetalle(el, t) {
       <table class="tbl">
         <tr><td>Cuotas en pesos</td><td class="r money">${fmt.ars(rs.cuotasARS, true)}</td></tr>
         <tr><td>Cuotas en dólares</td><td class="r money">${fmt.usd(rs.cuotasUSD)}</td></tr>
-        <tr><td>Impuestos estimados</td><td class="r money">${fmt.ars(rs.impARS, true)}</td></tr>
+        ${t.tipo === 'credito' ? '' : `<tr><td>Impuestos estimados</td><td class="r money">${fmt.ars(rs.impARS, true)}</td></tr>`}
         ${rs.sellos ? `<tr><td>Sellos</td><td class="r money">${fmt.ars(rs.sellos, true)}</td></tr>` : ''}
         ${rs.intereses ? `<tr><td>Intereses / cargos + IVA</td><td class="r money">${fmt.ars(rs.intereses, true)}</td></tr>` : ''}
         <tr><td><b>Estimado ARS</b></td><td class="r money"><b>${fmt.ars(rs.estimadoARS, true)}</b></td></tr>
         ${rs.hayReal ? `<tr><td><b>Resumen real</b></td><td class="r money"><b>${fmt.ars(rs.r.realARS, true)}${num(rs.r.realUSD) ? ' + ' + fmt.usd(rs.r.realUSD) : ''}</b></td></tr>
         <tr><td>Control</td><td class="r">${rs.control.ok ? '<span class="badge ok">✓ Coincide</span>' : `<span class="badge bad">⚠ Revisar</span><div class="tiny mut">Dif. ${fmt.ars(rs.control.difARS, true)}${rs.control.difUSD ? ' / ' + fmt.usd(rs.control.difUSD) : ''}</div>`}</td></tr>` : ''}
       </table>
-      <div class="row" style="gap:8px;margin-top:10px"><button class="btn sm ghost" data-act="real">${rs.hayReal ? 'Editar resumen real' : 'Cargar resumen real'}</button><button class="btn sm" data-act="pago">Registrar pago</button></div>
+      <div class="row" style="gap:8px;margin-top:10px">${t.tipo === 'credito' ? '' : `<button class="btn sm ghost" data-act="real">${rs.hayReal ? 'Editar resumen real' : 'Cargar resumen real'}</button>`}<button class="btn sm" data-act="pago">Registrar pago</button></div>
       ${rs.pagos.length ? `<div class="gap"></div><div class="small mut">Pagos</div>${(rs.r.pagos || []).map((p, i) => p.deleted ? '' : `<div class="li" data-pago="${i}" style="padding:8px 2px"><div class="grow small">${D.fmt(p.fecha)}</div><div class="money small">${num(p.ars) ? fmt.ars(p.ars, true) : ''}${num(p.usd) ? ' ' + fmt.usd(p.usd) + (num(p.tcCompra) ? ` @${fmt.n(p.tcCompra)}` : '') : ''}</div></div>`).join('')}` : ''}
     </div>
     <div class="card"><h3>Consumos que entran (${rs.items.filter((i) => !i.virtual).length})</h3>
@@ -234,7 +246,7 @@ function vTarjetaDetalle(el, t) {
     if (a === 'back') return ctx.go('tarjetas', {}, false);
     if (a === 'edit') return formTarjeta(t);
     if (a === 'real') return formResumenReal(t, ym, rs.r);
-    if (a === 'pago') return formPagoTarjeta(t, ym, rs.r);
+    if (a === 'pago') return elegirPago(t, ym, rs.r);
     const y = e.target.closest('[data-ym]'); if (y) { ctx.params.ym = y.dataset.ym; return ctx.render(); }
     const p = e.target.closest('[data-pago]'); if (p) return formPagoTarjeta(t, ym, rs.r, Number(p.dataset.pago));
     const m = e.target.closest('[data-mov]'); if (m) formMov(byId('movs', m.dataset.mov));

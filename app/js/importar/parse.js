@@ -4,6 +4,12 @@
 //   - Comprobante de pago de servicios ("Pago de EDESUR", "Pago de Metrogas", "Pago de ARBA Automotor", …)
 //   - Comprobante de transferencia a terceros ("Transferencia enviada")
 //   - Liquidación de tasas municipales (comprobante de pago)
+//   - "Detalle" de un movimiento de la cuenta (captura de la app): pago de tarjeta, transferencia recibida
+//   - "Detalle de la operación" de compra o venta de dólares (Online Banking, PDF)
+// Formatos soportados (Mercado Pago, capturas de la sección Créditos):
+//   - Comprobante de pago de cuotas ("Créditos de Mercado Pago": capital, interés, IVA)
+//   - Detalle de una compra financiada ("Compra de N productos · Solicitaste $ … el 12 de noviembre")
+//   - "Detalle de las cuotas" (cuota n de N, importe y vencimiento)
 // Todas las funciones son puras (sin acceso al estado de la app) para poder probarlas en Node.
 
 const MESES = { ene: 1, feb: 2, mar: 3, abr: 4, may: 5, jun: 6, jul: 7, ago: 8, sep: 9, set: 9, oct: 10, nov: 11, dic: 12 };
@@ -15,7 +21,7 @@ export function parseFecha(s) {
   if (!s) return null;
   let m = String(s).match(/(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})/);
   if (m) return `${anio(m[3])}-${pad(m[2])}-${pad(m[1])}`;
-  m = String(s).match(/(\d{1,2})-([A-Za-zé]{3})-(\d{2,4})/);
+  m = String(s).match(/(\d{1,2})[-/]([A-Za-zé]{3})[a-z]*[-/](\d{2,4})/);
   if (m && MESES[m[2].toLowerCase()]) return `${anio(m[3])}-${pad(MESES[m[2].toLowerCase()])}-${pad(m[1])}`;
   return null;
 }
@@ -44,6 +50,23 @@ export function parseMonto(raw) {
 }
 const NUM = /^-?\$?\d[\d.]*,\d{2}$/; // importe en formato argentino (siempre con centavos)
 
+/** Fecha sin año ("5/dic", "12 de noviembre"): el año es el que la deja más cerca de hoy sin pasarse más de 31 días. */
+export function fechaSinAnio(dia, mes, hoy) {
+  const m = typeof mes === 'number' ? mes : MESES[norm(String(mes)).slice(0, 3)];
+  if (!m || !dia) return null;
+  const h = hoy || new Date().toISOString().slice(0, 10);
+  let y = Number(h.slice(0, 4));
+  const f = (yy) => `${yy}-${pad(m)}-${pad(dia)}`;
+  if ((new Date(f(y)) - new Date(h)) / 86400000 > 31) y--;
+  return f(y);
+}
+/** Importe con centavos en superíndice leído por OCR: "$ 1.23456" → 1234.56; "9.999%*" → 9999 (centavos perdidos). */
+export function montoSup(s) {
+  const m = String(s || '').match(/(\d{1,3}(?:\.\d{3})+|\d{1,6})(?:,(\d{2})|(\d{2}))?/);
+  if (!m) return null;
+  const ent = Number(m[1].replace(/\./g, '')), c = m[2] || m[3];
+  return { valor: c ? ent + Number(c) / 100 : ent, exacto: !!c };
+}
 const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const texto = (paginas) => paginas.map((p) => p.join('\n')).join('\n');
 
@@ -51,14 +74,24 @@ const texto = (paginas) => paginas.map((p) => p.join('\n')).join('\n');
 export function detectar(paginas) {
   const t = norm(texto(paginas));
   if (/resumen de tarjeta de credito|tarjeta credito\s+(visa|mastercard)/.test(t) && /total a pagar/.test(t)) return 'resumen';
+  if (/(compra|venta) de dolares/.test(t) && /cotizacion/.test(t) && /monto (debitado|acreditado)/.test(t)) return 'dolares';
+  if (/creditos de mercado pago/.test(t) && /capital/.test(t)) return 'mpPago';
+  if (/solicitaste\s*\$/.test(t) && /(pagaste|falta pagar)/.test(t)) return 'mpCompra';
+  if (/detalle de las cuotas/.test(t) && /\d\s*de\s*\d/.test(t)) return 'mpCuotas';
+  if (/^movimiento$/m.test(t) && /(bito|dito|pago tarjeta|transferencia)/.test(t) && /\d{2}\/\d{2}\/\d{2}/.test(t)) return 'movimiento';
   if (/transferencia enviada/.test(t)) return 'transferencia';
   if (/pago de .+/.test(t) && /(nro.? trans|importe de)/.test(t)) return 'pago';
   if (/liquidacion de tasas/.test(t)) return 'tasa';
   return null;
 }
-export function parsear(paginas, nombre = '') {
+const LECTORES = {
+  resumen: parseResumen, pago: parsePago, transferencia: parseTransferencia, tasa: parseTasa,
+  dolares: parseDolares, mpPago: parseMpPago, mpCompra: parseMpCompra, mpCuotas: parseMpCuotas, movimiento: parseMovimiento,
+};
+/** hoy (AAAA-MM-DD) se usa para deducir el año de las fechas que vienen sin año (capturas de Mercado Pago). */
+export function parsear(paginas, nombre = '', hoy) {
   const tipo = detectar(paginas);
-  const doc = tipo === 'resumen' ? parseResumen(paginas) : tipo === 'pago' ? parsePago(paginas) : tipo === 'transferencia' ? parseTransferencia(paginas) : tipo === 'tasa' ? parseTasa(paginas) : null;
+  const doc = tipo ? LECTORES[tipo](paginas, hoy) : null;
   return doc ? { ...doc, archivo: nombre } : { tipo: 'desconocido', archivo: nombre, texto: texto(paginas).slice(0, 400) };
 }
 
@@ -203,4 +236,96 @@ export function parseTasa(paginas) {
   const entidad = (T.match(/Entidad:?\s*([A-Z]+)/i) || [])[1] || '';
   const periodo = (L.find((l) => /TASA POR SERVICIOS/i.test(l)) || '').match(/(\d{4})\s+(\d{4})/);
   return { tipo: 'tasa', empresa: 'Tasa municipal', fecha, vencimiento, monto, ref: liq, cuenta, entidad, periodo: periodo ? `${periodo[1]}/${Number(periodo[2])}` : '' };
+}
+
+/* ====================== Detalle de un movimiento de la cuenta (captura de la app Galicia) ====================== */
+// Pago de tarjeta: "PAGO TARJETA VISA" + "DEBITO AUTOMATICO AL VENCIMIENTO" o "OPERACION 520…" + "1111111111VISA"
+//   (si se debitó el saldo en dólares: "SALDO EN USD COTIZACION 1640,00").
+// Transferencia recibida: "CREDITO TRANSFERENCIA COELSA" o "TRANSFERENCIA DE TERCEROS" + nombre + CUIT.
+export function parseMovimiento(paginas) {
+  const L = paginas.flat().map((l) => l.trim());
+  const iM = L.findIndex((l) => /^movimiento$/i.test(l));
+  const desc = [];
+  for (let i = iM + 1; i < L.length; i++) {
+    if (/^(fecha|d?[eé]bito|cr[eé]dit\w?)$/i.test(L[i]) || /^\d{2}\/\d{2}\/\d{2,4}$/.test(L[i]) || /^-?\$\s?[\d.]+,\d{2}$/.test(L[i])) break;
+    desc.push(L[i]);
+  }
+  const fecha = parseFecha(L.find((l) => /^\d{2}\/\d{2}\/\d{2,4}$/.test(l)) || '');
+  const lm = L.find((l) => /^-?\s?\$\s?[\d.]+,\d{2}$/.test(l)) || '';
+  const monto = Math.abs(parseMonto(lm) ?? NaN);
+  const iLm = L.indexOf(lm);
+  const credito = !lm.startsWith('-') && !/[eé]bito/i.test(L[iLm - 1] || '');
+  const D = desc.join('\n');
+  const base = { fecha, monto: isFinite(monto) ? monto : null, credito, desc: desc.join(' · ') };
+  const tj = D.match(/PAGO TARJETA\s+(VISA|MASTER\w*|AMEX\w*)/i);
+  if (tj) {
+    const cuenta = (D.match(/(\d{6,})\s*(VISA|MASTER|AMEX)/i) || [])[1] || '';
+    const tc = parseMonto((D.match(/COTIZACI[OÓ]N\D{0,4}([\d.]+,\d{2})/i) || [])[1]);
+    return { tipo: 'pagoTarjeta', ...base, marca: /MASTER/i.test(tj[1]) ? 'MASTERCARD' : /AMEX/i.test(tj[1]) ? 'AMEX' : 'VISA', cuenta, tc: tc || null, automatico: /DEBITO AUTOMATICO/i.test(D), ref: (D.match(/OPERACI[OÓ]N\s+(\d+)/i) || [])[1] || '' };
+  }
+  if (credito && /TRANSFERENCIA/i.test(D)) {
+    const iT = desc.findIndex((l) => /TRANSFERENCIA/i.test(l));
+    const nombre = (desc[iT + 1] || '').replace(/\s+/g, ' ').trim();
+    const cuit = (desc.find((l) => /^\d{11}$/.test(l)) || '');
+    return { tipo: 'recibida', ...base, nombre, cuit, ref: desc.filter((l) => /^\d{12,}$/.test(l) && l !== cuit).pop() || '' };
+  }
+  return { tipo: 'movimiento', ...base };
+}
+
+/* ====================== Compra o venta de dólares (Online Banking Galicia, PDF) ====================== */
+export function parseDolares(paginas) {
+  const L = paginas.flat().map((l) => l.trim());
+  const tras = (re) => { const i = L.findIndex((l) => re.test(l)); return i >= 0 ? (L[i].replace(re, '').trim() || L[i + 1] || '') : ''; };
+  const filaFecha = L.find((l) => /^\d{2}\/\d{2}\/\d{4}\s+\d{10,}/.test(l)) || '';
+  const operacion = /venta de d[oó]lares/i.test(L.join(' ')) ? 'venta' : 'compra';
+  const debitado = parseMonto(tras(/^Monto debitado:?/i));
+  const acreditado = parseMonto(tras(/^Monto acreditado:?/i));
+  return {
+    tipo: 'dolares', operacion, fecha: parseFecha(filaFecha) || parseFecha(L.join(' ')), ref: (filaFecha.match(/\s(\d{10,})/) || [])[1] || '',
+    tc: parseMonto(tras(/^Cotizaci[oó]n d[oó]lar:?/i)),
+    ars: operacion === 'compra' ? debitado : acreditado, usd: operacion === 'compra' ? acreditado : debitado,
+  };
+}
+
+/* ====================== Mercado Pago · comprobante de pago de cuotas ====================== */
+export function parseMpPago(paginas, hoy) {
+  const L = paginas.flat().map((l) => l.trim());
+  const T = L.join('\n');
+  const val = (re) => parseMonto((T.match(re) || [])[1]);
+  const total = val(/Principal\s*-?\s*\$\s?([\d.]+,\d{2})/i) ?? val(/Total de la operaci[oó]n\s*\$\s?([\d.]+,\d{2})/i);
+  const fm = T.match(/(\d{1,2})\s*\/\s*([a-zé]{3})[a-z]*\.?\s*-\s*\d{1,2}:\d{2}/i) || T.match(/(\d{1,2}) de ([a-zé]+)/i);
+  const cu = T.match(/(\d+)\s+cuotas?\s+pagas?\s+de\s+(\d+)\s+pr[eé]stamos?/i);
+  return {
+    tipo: 'mpPago', total, capital: val(/Capital\s*\$\s?([\d.]+,\d{2})/i), interes: val(/Inter[eé]s\s*\$\s?([\d.]+,\d{2})/i), iva: val(/IVA\s*\$\s?([\d.]+,\d{2})/i),
+    fecha: fm ? fechaSinAnio(Number(fm[1]), fm[2], hoy) : null, ref: (T.match(/operaci[oó]n\s*\n?\s*(\d{8,})/i) || [])[1] || '',
+    cuotasPagas: cu ? Number(cu[1]) : null, prestamos: cu ? Number(cu[2]) : null, medio: (L[L.findIndex((l) => /^Medio de pago/i.test(l)) + 1] || '').replace(/^\W+\s*/, ''),
+  };
+}
+
+/* ====================== Mercado Pago · detalle de una compra financiada ====================== */
+export function parseMpCompra(paginas, hoy) {
+  const L = paginas.flat().map((l) => l.trim());
+  const T = L.join('\n');
+  const iSol = L.findIndex((l) => /Solicitaste/i.test(l));
+  const sol = (L[iSol] || '').match(/Solicitaste\s*\$\s?([\d.]+,\d{2})\s+el\s+(\d{1,2}) de ([a-zé]+)/i);
+  const titulo = L.slice(Math.max(0, iSol - 3), iSol).reverse().find((l) => /[a-z]{3}/i.test(l) && !/^\W/.test(l)) || 'Compra con Mercado Crédito';
+  const pg = (T.match(/\$\s?([\d.]+\S*)\s+de\s+\$\s?([\d.]+\S*)/) || []);
+  const iF = L.findIndex((l) => /^Falta pagar/i.test(l));
+  return {
+    tipo: 'mpCompra', titulo, solicitado: sol ? parseMonto(sol[1]) : null, fecha: sol ? fechaSinAnio(Number(sol[2]), sol[3], hoy) : null,
+    pagado: montoSup(pg[1]), total: montoSup(pg[2]), falta: iF >= 0 ? montoSup(L[iF + 1]) : null,
+  };
+}
+
+/* ====================== Mercado Pago · detalle de las cuotas ====================== */
+export function parseMpCuotas(paginas) {
+  const L = paginas.flat().map((l) => l.trim());
+  const cuotas = [];
+  L.forEach((l, i) => {
+    const m = l.match(/^(\d{1,2})\s*de\s*(\d{1,2})\s+\$\s?([\d.]+,\d{2})/);
+    if (!m) return;
+    const sig = L[i + 1] || '';
+    cuotas.push({ n: Number(m[1]), N: Number(m[2]), monto: parseMonto(m[3]), venc: /vence/i.test(sig) ? parseFecha(sig) : null, pagada: /pagad/i.test(sig) });
+  });
+  return { tipo: 'mpCuotas', cuotas, N: Math.max(0, ...cuotas.map((c) => c.N)), cuota: cuotas[0]?.monto ?? null };
 }

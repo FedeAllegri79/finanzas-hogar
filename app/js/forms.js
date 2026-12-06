@@ -162,17 +162,18 @@ export function formTarjeta(rec = {}) {
   const nuevo = !rec.id;
   return openForm({
     title: nuevo ? 'Nueva tarjeta' : 'Editar tarjeta',
-    rec: nuevo ? { titular: whoAmI(), diaCierre: 25, diaVenc: 5, ivaServDig: 0.21, iibbServDig: 0.02, sellos: 0, ivaIntereses: 0.21, percepcion: 0.3, tolerancia: 500 } : rec,
+    rec: nuevo ? { tipo: 'tarjeta', titular: whoAmI(), diaCierre: 25, diaVenc: 5, ivaServDig: 0.21, iibbServDig: 0.02, sellos: 0, ivaIntereses: 0.21, percepcion: 0.3, tolerancia: 500 } : rec,
     groups: [
       { fields: [
+        { k: 'tipo', type: 'seg', opts: [{ v: 'tarjeta', l: 'Tarjeta de crédito' }, { v: 'credito', l: 'Crédito en cuotas (Mercado Pago)' }], onChange: (v) => { if (v.tipo === 'credito') Object.assign(v, { ivaServDig: 0, iibbServDig: 0, percepcion: 0, sellos: 0, ivaIntereses: 0, diaCierre: 31, diaVenc: v.diaVenc || 11 }); } },
         { k: 'nombre', label: 'Nombre', placeholder: 'Visa Galicia', required: true },
         { k: 'banco', label: 'Banco / emisor' },
         { k: 'titular', label: 'Titular (quien paga)', type: 'seg', opts: O.persona },
-        { k: 'diaCierre', label: 'Día de cierre', type: 'num' },
+        { k: 'diaCierre', label: 'Día de cierre', type: 'num', show: (v) => v.tipo !== 'credito' },
         { k: 'diaVenc', label: 'Día de vencimiento', type: 'num' },
         { k: 'limite', label: 'Límite', type: 'money', fixedCur: 'ARS' },
       ] },
-      { title: 'Impuestos y cargos (fracción: 0,21 = 21 %)', fields: [
+      { title: 'Impuestos y cargos (fracción: 0,21 = 21 %)', show: (v) => v.tipo !== 'credito', fields: [
         { k: 'ivaServDig', label: 'IVA serv. digitales', type: 'num' },
         { k: 'iibbServDig', label: 'IIBB serv. digitales', type: 'num' },
         { k: 'percepcion', label: 'Percepción turismo', type: 'num' },

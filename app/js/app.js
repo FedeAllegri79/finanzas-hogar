@@ -11,7 +11,7 @@ import * as V3 from './views3.js';
 import { vImportar } from './views4.js';
 import { formMov, formTarjeta, formPrestamo, formAhorro, formMeta, formViaje, formAuto, formRecurrente, formCategoria, formActivo, formTransf } from './forms.js';
 
-window.APP_VERSION = '1.2.0';
+window.APP_VERSION = '1.3.0';
 
 const VIEWS = {
   resumen: { t: 'Resumen', f: vResumen, mes: true, tab: 'resumen' },

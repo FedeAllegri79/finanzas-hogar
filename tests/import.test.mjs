@@ -5,7 +5,8 @@ globalThis.localStorage = { _: {}, getItem(k) { return this._[k] ?? null; }, set
 const S = await import('../app/js/store.js');
 const C = await import('../app/js/calc.js');
 const { parsear, parseMonto, detectar } = await import('../app/js/importar/parse.js');
-const { construirPlan, aplicarPlan, clave } = await import('../app/js/importar/plan.js');
+const { construirPlan, aplicarPlan, clave, faltantesMes, cuentaCoincide } = await import('../app/js/importar/plan.js');
+const { generarICS } = await import('../app/js/calendario.js');
 const { itemsALineas } = await import('../app/js/importar/extraer.js');
 
 let ok = 0, bad = 0;
@@ -139,13 +140,67 @@ eq('adicional → de April', movs.find((x) => /Ropaejemplo/i.test(x.desc)).deQui
 eq('OSDE: fijo de Fede', `${movs.find((x) => x.desc === 'OSDE').clase}/${movs.find((x) => x.desc === 'OSDE').deQuien}`, 'fijo/fede');
 eq('peajes de Fede', movs.filter((x) => x.categoriaId === 'cat_variable_peajes_estacionamiento' && x.deQuien === 'fede').length, 2);
 eq('expensas → fijo compartido', `${movs.find((x) => x.desc === 'Expensas').deQuien}/${movs.find((x) => x.desc === 'Expensas').estado}`, 'compartido/pagado');
-eq('fijos mensuales creados', S.live('recurrentes').length, 3);
+eq('fijos mensuales creados (3 comprobantes + 3 débitos de tarjeta)', S.live('recurrentes').length, 6);
+eq('débito OSDE → fijo con tarjeta', S.live('recurrentes').filter((r) => r.medio === 'tarjeta').map((r) => r.desc).sort().join(', '), 'Anthropic  Claud, OSDE, Seguro del auto (SMG)');
+eq('el consumo queda asociado a su fijo', !!movs.find((x) => x.desc === 'OSDE').recurrenteId, true);
 eq('seguimiento desde', S.state.config.inicio, '2026-12');
 const antes = S.live('movs').length;
 plan = construirPlan([v, m, parsear(TRANSF, 't'), parsear(PAGO, 'p'), parsear(TASA, 'x')]);
 eq('reimportar: nada nuevo', plan.flatMap((g) => g.items).filter((i) => i.incluir && i.tipo !== 'resumen').length, 0);
 aplicarPlan(plan);
 eq('reimportar: sin duplicados', S.live('movs').length, antes);
+
+
+/* ---------- 1.3.0: capturas de pago, transferencias recibidas, dólares, Mercado Crédito ---------- */
+const CAP = (t) => pag(`12:20 4 al 7\n< Detalle\nMovimiento\n${t}\nInicio Tarjetas Transferencias Más`);
+const PV1 = CAP('PAGO TARJETA VISA\nDEBITO AUTOMATICO AL VENCIMIENTO\n1111111111VISA\nFecha\n04/12/26\nDébito\n-$2.000,00');
+const PV2 = CAP('PAGO TARJETA VISA\nOPERACION 5200000001\n09/12/26\nébito\n-$8.550,00'); // OCR sin "Fecha" ni la D
+const PM1 = CAP('PAGO TARJETA MASTER\nDEBITO AUTOMATICO AL VENCIMIENTO\nSALDO EN USD COTIZACION — 1000,00\n0001234567MASTER\nFecha\n04/12/26\nDébito\n-$20.200,00');
+const PM2 = CAP('PAGO TARJETA MASTER\nOPERACION 5200000002\n09/12/26\nébito\n-$5.660,00');
+const REC = CAP('TRANSFERENCIA DE TERCEROS\nGOMEZ, MARIA\n27000000001\n0000000000000000000001\nVARIOS\n000000000099\nFecha\n09/12/26\nCrédito\n$50.000,00');
+const USD = pag(`Online Banking\nDetalle de la operación\nFecha  Nro de boleto\n04/12/2026  10000000000000000001\nOperación:\nCompra de Dólares\nCotización dólar:\n$1.050,00\nMonto debitado:\n$105.000,00\nMonto acreditado:\nUSD100,00`);
+const MPC = pag(`Compra de 2 productos\nSolicitaste $ 9.000,00 el 12 de noviembre\nIrala actividad >\nPagaste\n$ 3.333*' de $ 9.999%*\nConsultar detalle de las cuotas >\nFalta pagar\n$ 6.666%`);
+const MPQ = pag(`Detalle de las cuotas\nA pagar Pagadas\n2de3 $3.333,33\nVence el 11/ene/2027\n3de3 $3.333,33\nVence el 11/feb/2027`);
+const MPP = pag(`Créditos de Mercado Pago\nPrincipal -$3.333,33\nCapital $3.000,00\nInterés $ 275,48\nIVA $57,85\n5/dic - 20:30\nAprobado\nMedio de pago\nBanco Ejemplo **** 0000\nN.* de operación\n100000000001\nDescripción del pago\n1 cuotas pagas de 1 préstamos`);
+eq('detecta capturas', [PV1, PV2, PM1, REC, USD, MPC, MPQ, MPP].map((d) => detectar(d)).join(' '), 'movimiento movimiento movimiento movimiento dolares mpCompra mpCuotas mpPago');
+const pm1 = parsear(PM1, 'pm1');
+eq('pago Master en USD: cuenta y TC', `${pm1.tipo} ${pm1.cuenta} ${pm1.tc} ${pm1.monto}`, 'pagoTarjeta 0001234567 1000 20200');
+eq('pago sin "Fecha" (OCR)', `${parsear(PV2).fecha} ${parsear(PV2).monto} ${parsear(PV2).ref}`, '2026-12-09 8550 5200000001');
+eq('misma cuenta en otro formato', cuentaCoincide('0001234567', '123456701'), true);
+const rc = parsear(REC); eq('transferencia recibida', `${rc.tipo} ${rc.nombre} ${rc.cuit} ${rc.monto}`, 'recibida GOMEZ, MARIA 27000000001 50000');
+const ud = parsear(USD); eq('compra de dólares', `${ud.operacion} ${ud.fecha} ${ud.tc} ${ud.ars} ${ud.usd}`, 'compra 2026-12-04 1050 105000 100');
+const mc = parsear(MPC, 'mpc', '2026-12-06'); eq('compra MP: centavos perdidos en el OCR', `${mc.solicitado} ${mc.fecha} ${mc.total.valor} ${mc.total.exacto}`, '9000 2026-11-12 9999 false');
+const mq = parsear(MPQ); eq('cuotas MP', `${mq.N} ${mq.cuota} ${mq.cuotas[0].venc}`, '3 3333.33 2027-01-11');
+const mp = parsear(MPP, 'mpp', '2026-12-06'); eq('pago MP', `${mp.total} ${mp.fecha} ${mp.ref} ${mp.prestamos}`, '3333.33 2026-12-05 100000000001 1');
+eq('fecha sin año en enero → diciembre anterior', parsear(MPP, '', '2027-01-03').fecha, '2026-12-05');
+
+plan = construirPlan([parsear(PV1, 'pv1'), parsear(PV2, 'pv2'), pm1, parsear(PM2, 'pm2'), parsear(REC, 'rec'), ud, mc, mq, mp]);
+const its = plan.flatMap((g) => g.items);
+eq('pagos de tarjeta al resumen de diciembre', its.filter((i) => i.tipo === 'pagoTarjeta' && i.tarjetaId !== undefined).map((i) => i.ym).join(' '), '2026-12 2026-12 2026-12 2026-12 2026-12');
+eq('compra MP: total exacto con la lista de cuotas', its.find((i) => i.tipo === 'mcCompra').monto, 9999.99);
+eq('transferencia recibida → pago de April (con aviso)', `${its.find((i) => i.tipo === 'recibida').destino} ${!!its.find((i) => i.tipo === 'recibida').dudoso}`, 'pareja true');
+aplicarPlan(plan);
+eq('Visa: dos pagos → pagado', C.resumenTarjeta(visa, '2026-12').estado, 'Pagado');
+eq('Master: saldo USD debitado a 1000 + pesos → pagado', `${C.resumenTarjeta(master, '2026-12').estado} ${C.resumenTarjeta(master, '2026-12').pagadoUSD}`, 'Pagado 20.2');
+const mcT = S.live('tarjetas').find((t) => t.tipo === 'credito');
+eq('Mercado Crédito: cuenta aparte', `${mcT?.nombre} ${S.live('tarjetas').length}`, 'Mercado Crédito 3');
+eq('Mercado Crédito: cuota de diciembre', C.resumenTarjeta(mcT, '2026-12').cuotasARS, 3333.33);
+eq('Mercado Crédito: pagado', C.resumenTarjeta(mcT, '2026-12').estado, 'Pagado');
+eq('Mercado Crédito: sin impuestos de tarjeta', C.resumenTarjeta(mcT, '2026-12').impARS + C.resumenTarjeta(mcT, '2026-12').sellos, 0);
+eq('transferencia de April registrada', S.live('transf').filter((x) => x.de === 'april').map((x) => x.monto).join(), '50000');
+eq('dólares → ahorro en USD al TC del boleto', S.live('ahorros').map((a) => `${a.tipo} ${a.moneda} ${a.monto} ${a.tcOp}`).join(), 'deposito USD 100 1050');
+// Volver a subir las mismas capturas no duplica nada
+plan = construirPlan([parsear(PV1, 'pv1'), parsear(PV2, 'pv2'), pm1, parsear(REC, 'rec'), ud, mc, mq, mp]);
+eq('recapturas: nada nuevo', plan.flatMap((g) => g.items).filter((i) => i.incluir).length, 0);
+// El "SU PAGO" del resumen siguiente reconoce el pago cargado por captura (fecha ±3 días)
+const prox = parsear(pag(VISA[0].join('\n').replace('29-Oct-26  11-Nov-26  26-Nov-26  04-Dic-26  30-Dic-26  08-Ene-27', '26-Nov-26  04-Dic-26  30-Dic-26  08-Ene-27  28-Ene-27  05-Feb-27').replace('11-11-26  SU PAGO EN PESOS  -8.000,00', '05-12-26  SU PAGO EN PESOS  -2.000,00')), 'visa-ene');
+eq('SU PAGO ya cargado por captura', construirPlan([prox])[0].items.find((i) => i.tipo === 'pagos').incluir, false);
+// Faltantes y calendario
+S.upsert('recurrentes', { id: 'r_gim', clase: 'fijo', desc: 'Gimnasio', monto: 1000, dia: 15, medio: 'transferencia', activo: true, desde: '2026-12', pago: 'fede', deQuien: 'fede' });
+eq('faltantes de diciembre: solo el gimnasio', faltantesMes('2026-12').map((f) => f.titulo).join(), 'Gimnasio');
+const ics = generarICS('2026-12-06');
+eq('calendario: 3 vencimientos de tarjeta + 4 fijos', (ics.match(/BEGIN:VEVENT/g) || []).length, 7);
+eq('calendario: se repite cada mes con aviso', /RRULE:FREQ=MONTHLY;BYMONTHDAY=4[\s\S]*TRIGGER:-P2D/.test(ics), true);
 
 console.log(`\n${ok} OK, ${bad} fallas`);
 process.exit(bad ? 1 : 0);
