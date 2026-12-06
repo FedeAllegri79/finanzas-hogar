@@ -51,6 +51,15 @@ Se hace una sola vez. Orden: **1 → 2 → 3 en la compu**, después **4 en el i
 - El punto al lado del título indica la sincronización: verde = al día, amarillo = sincronizando, rojo = error (el detalle está en Ajustes).
 - A principio de mes, el Resumen avisa los fijos sin cargar → **Cargar**.
 
+## Importar resúmenes y comprobantes
+
+1. **Movimientos → Importar resumen o comprobante** (o **Tarjetas → Importar resumen**).
+2. Elegí uno o varios archivos: PDF del resumen de la tarjeta, o PDF/foto/captura de comprobantes de Galicia.
+3. Revisá la lista: categoría y "de quién" vienen propuestos. Lo que corrijas se recuerda.
+4. **Guardar**. Si importás el mismo archivo dos veces, no se duplica.
+
+La primera foto tarda unos segundos más: se prepara el lector de imágenes (queda guardado en el teléfono).
+
 ## Si algo pasa
 
 | Situación | Qué hacer |

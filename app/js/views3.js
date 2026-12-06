@@ -23,6 +23,7 @@ export const MAS = [
   ['inflacion', 'Inflación', 'Gastos vs. IPC', 'var(--c-inflacion)', 'inflacion'],
   ['recurrentes', 'Fijos mensuales', 'Alquiler, servicios…', 'var(--c-fijos)', 'fijos'],
   ['categorias', 'Categorías', 'Y presupuestos', 'var(--c-variables)', 'cat'],
+  ['importar', 'Importar', 'Resúmenes y comprobantes', 'var(--c-tarjetas)', 'movs'],
   ['ajustes', 'Ajustes', 'Sync, TC, nombres', 'var(--c-config)', 'config'],
 ];
 export function vMas(el) {
@@ -289,6 +290,10 @@ export function vAjustes(el) {
         <button class="btn" data-act="connect">Conectar</button>`}
     </div>
 
+    <div class="card"><h3>Seguimiento desde</h3>
+      <div class="field"><label>Primer mes</label><div class="ctl"><input id="inicio" type="month" value="${esc(c.inicio || '')}"></div></div>
+      <div class="note">Antes de este mes no se cuentan resúmenes de tarjeta ni el saldo entre ustedes (las cuotas viejas de compras importadas no inflan meses ya cerrados). Se completa solo con la primera importación.</div></div>
+
     <div class="card"><h3>Nombres</h3>
       <div class="field"><label>Persona 1</label><div class="ctl"><input data-pn="fede" value="${esc(c.personas.fede)}"></div></div>
       <div class="field"><label>Persona 2</label><div class="ctl"><input data-pn="april" value="${esc(c.personas.april)}"></div></div></div>
@@ -322,6 +327,7 @@ export function vAjustes(el) {
   el.querySelector('#tcLado').onchange = (e) => save({ tcLado: e.target.value });
   el.querySelector('#tcRef').onchange = (e) => save({ tcRef: num(String(e.target.value).replace(',', '.')) || 1500 });
   el.querySelector('#fh').onchange = (e) => save({ finnhubKey: e.target.value.trim() });
+  el.querySelector('#inicio').onchange = (e) => save({ inicio: e.target.value });
   el.querySelector('#imp').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
     try { const j = JSON.parse(await f.text()); if (!confirm('¿Reemplazar los datos de este teléfono por el backup? (Si sincronizás, se fusionará con el repositorio)')) return; replaceState(j); toast('Backup restaurado'); } catch { toast('Archivo inválido'); }

@@ -17,6 +17,7 @@ Reemplaza la planilla `Finanzas.xlsx` y suma la cartera de inversiones. Es una *
 | Préstamos | Plata prestada (por ej. de los padres): suma al disponible sin contar como ingreso; devoluciones parciales e interés |
 | Ahorros · Metas · Viajes | Depósitos/retiros en ARS y USD, objetivos con fecha, presupuesto de viajes |
 | Auto · Inflación | Consumo de combustible; gastos e ingresos contra el IPC |
+| Importar | Resúmenes de tarjeta Visa/Mastercard y comprobantes de Galicia (PDF o foto) se leen en el teléfono y completan consumos, cuotas, totales, pagos y fijos |
 | Inversiones | CEDEARs (por ratio BYMA), acciones, bonos, ON, FCI, plazo fijo, dólares y cripto; ganancia, comparación con el S&P 500 y datos de cada empresa |
 
 ## Cómo está armado
@@ -25,9 +26,12 @@ Reemplaza la planilla `Finanzas.xlsx` y suma la cartera de inversiones. Es una *
 app/        La app publicada (HTML + CSS + JavaScript, sin dependencias ni build)
   js/       store (datos y fusión) · sync + crypto (sincronización cifrada) · calc (todos los cálculos)
             fx (tipo de cambio) · prices (cotizaciones) · forms · views1-3 · ui · app (arranque)
+  js/importar/  extraer (pdf.js + OCR) · parse (lectores por formato) · plan (propuesta revisable y reglas)
   data/     Ratios de CEDEARs (BYMA) e historial de SPY
+  vendor/   pdf.js (Mozilla, Apache-2.0) y tesseract.js (Apache-2.0): leer PDF e imágenes sin internet
 docs/       Guía de instalación, arquitectura, cálculos y seguridad
-tests/      Pruebas de cálculo (Node) y de sincronización de punta a punta (Playwright)
+tests/      Pruebas de cálculo e importación (Node, con documentos ficticios) y de sincronización (Playwright).
+            tests/privado/ (no se sube) guarda pruebas con documentos reales
 .github/    Publicación automática en GitHub Pages (corre las pruebas antes)
 ```
 
@@ -48,7 +52,7 @@ tests/      Pruebas de cálculo (Node) y de sincronización de punta a punta (Pl
 ## Desarrollo
 
 ```bash
-npm test                 # pruebas de cálculo (Node 18+)
+npm test                 # pruebas de cálculo e importación (Node 18+)
 npm run serve            # sirve app/ en http://localhost:8765
 npm run e2e              # sincronización de punta a punta (requiere Playwright)
 ```

@@ -6,6 +6,10 @@ import { tcMes, tcHoy, cclHoy } from './fx.js';
 import { D, num, sum } from './util.js';
 
 export const PERSONAS = ['fede', 'april'];
+/** Mes desde el que se hace el seguimiento: antes de ese mes no se cuentan resúmenes de tarjeta (evita
+ *  que las cuotas viejas de compras importadas inflen meses ya cerrados y el saldo entre ustedes). */
+export const inicio = () => state.config.inicio || '';
+const antesDeInicio = (ym) => !!inicio() && ym < inicio();
 const otra = (p) => (p === 'fede' ? 'april' : 'fede');
 
 /* ======================= Conversión ======================= */
@@ -283,7 +287,7 @@ export function resumenMes(ym, vista = 'hogar') {
   const fijos = sum(movs.filter((m) => m.clase === 'fijo' && !esTarjeta(m)), (m) => parte(m, movARS(m), vista, ym));
   const variables = sum(movs.filter((m) => m.clase === 'variable' && !esTarjeta(m)), (m) => parte(m, movARS(m), vista, ym));
   let tarjetas = 0;
-  for (const t of live('tarjetas')) for (const it of resumenTarjeta(t, ym).items) tarjetas += parte(it.m, it.ars, vista, ym);
+  if (!antesDeInicio(ym)) for (const t of live('tarjetas')) for (const it of resumenTarjeta(t, ym).items) tarjetas += parte(it.m, it.ars, vista, ym);
   const auto = sum(live('auto').filter((a) => D.ym(a.fecha) === ym), (a) => parte(a, num(a.importe), vista, ym));
   const pr = prestamosMes(ym, vista);
   const gastos = fijos + variables + tarjetas + auto + pr.devInteres;
@@ -301,7 +305,7 @@ export function gastosPorCategoria(ym, vista = 'hogar') {
   const out = {};
   const add = (cat, v) => { if (v) out[cat] = (out[cat] || 0) + v; };
   for (const m of live('movs')) if (m.clase !== 'ingreso' && !esTarjeta(m) && D.ym(m.fecha) === ym) add(m.categoriaId || 'sin', parte(m, movARS(m), vista, ym));
-  for (const t of live('tarjetas')) for (const it of resumenTarjeta(t, ym).items) add(it.m.categoriaId || 'sin', parte(it.m, it.ars, vista, ym));
+  if (!antesDeInicio(ym)) for (const t of live('tarjetas')) for (const it of resumenTarjeta(t, ym).items) add(it.m.categoriaId || 'sin', parte(it.m, it.ars, vista, ym));
   add('cat_auto_combustible', sum(live('auto').filter((a) => D.ym(a.fecha) === ym), (a) => parte(a, num(a.importe), vista, ym)));
   add('cat_prestamo_intereses', prestamosMes(ym, vista).devInteres);
   return Object.entries(out).sort((a, b) => b[1] - a[1]);
@@ -316,7 +320,7 @@ function gastosDelMes(ym) {
   const E = [];
   for (const m of live('movs')) if (m.clase !== 'ingreso' && !esTarjeta(m) && D.ym(m.fecha) === ym) E.push({ rec: m, ars: movARS(m), pago: m.pago || 'comun' });
   for (const a of live('auto')) if (D.ym(a.fecha) === ym) E.push({ rec: a, ars: num(a.importe), pago: a.pago || 'comun' });
-  for (const t of live('tarjetas')) for (const it of resumenTarjeta(t, ym).items) E.push({ rec: it.m, ars: it.ars, pago: t.titular || 'comun' });
+  if (!antesDeInicio(ym)) for (const t of live('tarjetas')) for (const it of resumenTarjeta(t, ym).items) E.push({ rec: it.m, ars: it.ars, pago: t.titular || 'comun' });
   // Devoluciones de préstamos: el interés siempre; el capital solo si el préstamo es del hogar
   // y lo devolvió uno de los dos de su bolsillo (S-07)
   for (const it of prestamosMes(ym, 'hogar').items) {
@@ -360,7 +364,7 @@ export function mesesConDatos() {
     for (let i = 0; i < Math.max(1, num(m.cuotas) || 1); i++) set.add(D.addMonths(f, i));
   }
   set.add(D.thisMonth());
-  return [...set].sort();
+  return [...set].filter((ym) => !antesDeInicio(ym)).sort();
 }
 export function saldoAcumulado(hastaYm) {
   return sum(mesesConDatos().filter((ym) => ym <= hastaYm), (ym) => divisionMes(ym).saldo);

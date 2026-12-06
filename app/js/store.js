@@ -21,6 +21,7 @@ export const COLLS = [
   'activos',
   'operaciones',
   'snapshots',   // valor total de la cartera por día; id = 'YYYY-MM-DD'
+  'reglas',      // clasificación aprendida al importar PDF/fotos; id = 'r_<clave normalizada>'
 ];
 
 /* ---------- Categorías por defecto (las del Excel) con ids fijos para que no se dupliquen al sincronizar ---------- */

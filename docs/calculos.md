@@ -82,3 +82,10 @@ Saldo positivo = April le debe a Fede. El saldo acumulado suma todos los meses h
 | S-06 | Token | Fine-grained, solo `finanzas-datos`, permiso Contents | Mínimo acceso | Seguridad | a verificar |
 | S-07 | Préstamo del hogar devuelto por uno solo | Capital + interés devuelto de su bolsillo generan deuda del otro según el método de división | Igual que un gasto compartido | Saldo entre ustedes | a verificar |
 | S-08 | Cartera en USD | Activos en pesos → USD con el CCL del día | Coherente con CEDEARs | Valor de la cartera | a verificar |
+
+## Importación
+
+- **Cuotas:** un renglón "cuota n/N" del resumen que vence en el mes $m$ se carga como compra de $N$ cuotas por $N\cdot c$, con primer resumen en $m-(n-1)$. Así la app proyecta las cuotas que faltan y no duplica al importar el mes siguiente (mismo comprobante y fecha de compra).
+- **Total real:** el total a pagar se guarda como "resumen real"; el gasto de la tarjeta en el mes usa ese total (con impuestos y sellos), no el estimado.
+- **Control:** $\sum$ consumos + impuestos del resumen debe igualar el total a pagar; si no, la revisión avisa.
+- **Seguimiento desde:** antes de ese mes no se cuentan resúmenes de tarjeta ni el saldo entre ustedes.

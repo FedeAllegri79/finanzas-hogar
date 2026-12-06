@@ -8,9 +8,10 @@ import { startAutoSync, onSyncStatus, syncStatus } from './sync.js';
 import { vResumen, vMovimientos, vTarjetas } from './views1.js';
 import { vInversiones } from './views2.js';
 import * as V3 from './views3.js';
+import { vImportar } from './views4.js';
 import { formMov, formTarjeta, formPrestamo, formAhorro, formMeta, formViaje, formAuto, formRecurrente, formCategoria, formActivo, formTransf } from './forms.js';
 
-window.APP_VERSION = '1.1.0';
+window.APP_VERSION = '1.2.0';
 
 const VIEWS = {
   resumen: { t: 'Resumen', f: vResumen, mes: true, tab: 'resumen' },
@@ -28,6 +29,7 @@ const VIEWS = {
   recurrentes: { t: 'Fijos mensuales', f: V3.vRecurrentes, tab: 'mas' },
   categorias: { t: 'Categorías', f: V3.vCategorias, mes: true, tab: 'mas' },
   ajustes: { t: 'Ajustes', f: V3.vAjustes, tab: 'mas' },
+  importar: { t: 'Importar', f: vImportar, tab: 'movimientos' },
 };
 const TABS = [['resumen', 'Resumen', 'resumen'], ['movimientos', 'Movimientos', 'movs'], ['tarjetas', 'Tarjetas', 'tarjetas'], ['inversiones', 'Inversiones', 'inversiones'], ['mas', 'Más', 'mas']];
 
@@ -69,7 +71,7 @@ function render() {
   document.getElementById('mbar').style.display = V.mes ? '' : 'none';
   document.getElementById('mlabel').innerHTML = `${esc(D.monthLabel(ctx.mes))}${ctx.mes !== D.thisMonth() ? ' <span class="tiny mut">· volver a hoy</span>' : ''}`;
   document.querySelectorAll('nav.tabs [data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === V.tab));
-  document.getElementById('fab').style.display = ['mas', 'ajustes', 'inflacion'].includes(ctx.view) ? 'none' : '';
+  document.getElementById('fab').style.display = ['mas', 'ajustes', 'inflacion', 'importar'].includes(ctx.view) ? 'none' : '';
   const main = document.getElementById('main');
   try { V.f(main); } catch (e) { console.error(e); main.innerHTML = `<div class="card"><b>Algo falló al mostrar esta pantalla.</b><div class="small mut">${esc(e.message)}</div></div>`; }
   paintSync();

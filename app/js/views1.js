@@ -142,6 +142,7 @@ export function vMovimientos(el) {
     <div class="filters">${F.map(([k, l]) => `<button data-f="${k}" class="${f === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="filters">${[['', 'Todos'], ['fede', P('fede')], ['april', P('april')], ['compartido', 'Compartido']].map(([k, l]) => `<button data-q="${k}" class="${(ctx.params.quien || '') === k ? 'on' : ''}">${esc(l)}</button>`).join('')}
       ${cat ? `<button class="on" data-clearcat>${esc(catName(cat))} ✕</button>` : ''}</div>
+    <button class="btn ghost" data-go="importar" style="margin:4px 0 0">Importar resumen o comprobante (PDF / foto)</button>
     <div class="card" style="padding:8px 12px"><input id="buscar" placeholder="Buscar…" value="${esc(ctx.params.q || '')}" style="width:100%;border:0;background:none;outline:none;font-size:15px;padding:4px 0"></div>
     ${pend.length ? `<div class="card"><div class="row"><div class="grow"><b>${pend.length} fijo${pend.length > 1 ? 's' : ''} de ${D.monthLabel(ym)} sin cargar</b><div class="small mut">${esc(pend.map((p) => p.desc).join(', '))}</div></div><button class="btn sm" data-act="gen">Cargar</button></div></div>` : ''}
     <div class="row small mut" style="padding:4px 4px 0"><div class="grow">${list.length} movimientos</div><div>Ingresos <b class="pos">${fmt.ars(totIng)}</b> · Gastos <b>${fmt.ars(totG)}</b></div></div>
@@ -186,10 +187,11 @@ export function vTarjetas(el) {
       </div>
       ${usado != null ? `<div class="small mut" style="margin-top:8px">Límite usado ${fmt.pct(usado, 0)}</div>${progress(usado, usado > num(state.config.alertaCuotasPct) / 100 ? 'var(--neg)' : 'var(--c-tarjetas)')}` : ''}
     </div>`;
-  }).join('') + '<button class="btn ghost" data-act="new">Agregar tarjeta</button>'
-    : `<div class="empty"><b>Sin tarjetas</b>Agregá tus tarjetas para seguir cuotas, impuestos y resúmenes.</div><button class="btn" data-act="new">Agregar tarjeta</button>`;
+  }).join('') + '<button class="btn" data-act="imp">Importar resumen (PDF)</button><button class="btn ghost" data-act="new">Agregar tarjeta</button>'
+    : `<div class="empty"><b>Sin tarjetas</b>Importá un resumen en PDF y la tarjeta se crea sola, o agregala a mano.</div><button class="btn" data-act="imp">Importar resumen (PDF)</button><button class="btn ghost" data-act="new">Agregar tarjeta</button>`;
   el.onclick = (e) => {
     if (e.target.closest('[data-act="new"]')) return formTarjeta();
+    if (e.target.closest('[data-act="imp"]')) return ctx.go('importar');
     const c = e.target.closest('[data-t]'); if (c) ctx.go('tarjetas', { id: c.dataset.t }, true);
   };
 }
