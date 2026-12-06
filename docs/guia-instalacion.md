@@ -14,7 +14,7 @@ Se hace una sola vez. Orden: **1 → 2 → 3 en la compu**, después **4 en el i
 1. Entrá a https://github.com/settings/personal-access-tokens/new
 2. Completá:
    - **Token name:** `finanzas-app`
-   - **Expiration:** 1 año (anotá cuándo vence)
+   - **Expiration:** *No expiration* (el token está limitado a un solo repositorio y los datos están cifrados; si se pierde un teléfono, se borra a mano)
    - **Repository access:** *Only select repositories* → `finanzas-datos` (solo ese)
    - **Permissions → Repository permissions → Contents:** *Read and write* (Metadata queda en *Read-only* solo)
 3. **Generate token** y copialo (empieza con `github_pat_`). GitHub no lo vuelve a mostrar.
@@ -56,7 +56,7 @@ Se hace una sola vez. Orden: **1 → 2 → 3 en la compu**, después **4 en el i
 | Situación | Qué hacer |
 |---|---|
 | Se pierde o roban un teléfono | Borrá el token en https://github.com/settings/personal-access-tokens y creá uno nuevo para el otro teléfono |
-| El token vence | Creá uno nuevo (paso 2) y pegalo en Ajustes → Desconectar → Conectar |
+| Hay que cambiar el token | Creá uno nuevo (paso 2) y en cada teléfono: Ajustes → Desconectar → Conectar con el token nuevo y la misma contraseña |
 | Error "Contraseña incorrecta" | La contraseña no es la misma que en el otro teléfono |
 | La app no muestra cambios nuevos | Cerrala del todo y abrila de nuevo (a veces dos veces) |
 | Backup manual | Ajustes → Descargar backup (JSON) |
