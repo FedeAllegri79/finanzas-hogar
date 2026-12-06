@@ -11,7 +11,7 @@ export function detectarCobro(lineas) {
   const t = norm(lineas.join('\n'));
   if (/comprobante de transferencia/.test(t) && /origen y destino/.test(t)) return 'mp';
   if (/comprobante de transferencia/.test(t) && /\norigen\n/.test(t) && /\npara\n/.test(t)) return 'cuentadni';
-  if (/^movimiento$/m.test(t) && /transferencia/.test(t)) return 'galicia';
+  if ((/^movimiento$/m.test(t) || /^(credito transferencia|transferencia de terceros)/m.test(t)) && /transferencia/.test(t)) return 'galicia';
   return null;
 }
 

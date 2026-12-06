@@ -115,7 +115,7 @@ function itemHtml(it, gi, ii) {
 /** Controles propios de cada tipo de documento nuevo. */
 function extrasHtml(it, data) {
   const fila = (html) => `<div class="row" style="gap:6px;margin:8px 0 0 30px;flex-wrap:wrap">${html}</div>`;
-  if (it.tipo === 'pagoTarjeta') return fila(`<span class="small mut">Resumen que vence</span>${sel(data, 'ym', it.meses.map((m) => [m, D.monthLabel(m)]), it.ym)}`);
+  if (it.tipo === 'pagoTarjeta') return fila(`<span class="small mut">Importe</span>${inp(data, 'monto', String(it.monto ?? '').replace('.', ','), '120px')}`) + fila(`<span class="small mut">Resumen que vence</span>${sel(data, 'ym', it.meses.map((m) => [m, D.monthLabel(m)]), it.ym)}`);
   if (it.tipo === 'recibida') return fila(sel(data, 'destino', [['pareja', `${P(it.de)} me paga su parte`], ['ingreso', 'Ingreso']], it.destino, 'flex:1;'));
   if (it.tipo === 'dolares') return fila(sel(data, 'destino', it.operacion === 'compra' ? [['ahorro', 'Es ahorro'], ['tarjeta', 'No es ahorro: para pagar la tarjeta en USD']] : [['ahorro', 'Sale del ahorro'], ['nada', 'No es ahorro']], it.destino, 'flex:1;')
     + (it.destino === 'ahorro' ? sel(data, 'deQuien', ['fede', 'april', 'compartido'].map((q) => [q, P(q)]), it.deQuien) : ''));

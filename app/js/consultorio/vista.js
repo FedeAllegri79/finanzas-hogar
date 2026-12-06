@@ -1,7 +1,7 @@
 // Pantalla "Consultorio" (April): cobros de pacientes con su comprobante, datos para facturar y reporte del mes.
 import { ctx } from '../ctx.js';
 import { D, esc, fmt, num, uid } from '../util.js';
-import { toast, openForm, openSheet } from '../ui.js';
+import { toast, openForm, openSheet, barChart } from '../ui.js';
 import { syncCfg } from '../sync.js';
 import { P } from '../store.js';
 import { textoPDF, textoImagen, canvasPDF } from '../importar/extraer.js';
@@ -67,6 +67,7 @@ function vMes(el) {
     <div class="card"><h3>Para facturar</h3><ul class="list">${R.filas.map((f) => `<li class="li" data-pid="${f.pid}"><div class="grow"><div class="t">${esc(f.p?.nombre || 'Sin paciente')}</div>
       <div class="d">${f.cobros.length} cobro${f.cobros.length === 1 ? '' : 's'} · ${f.p?.cuitFactura ? 'doc. ' + esc(f.p.cuitFactura) : '<span class="warn">falta documento</span>'}</div></div>
       <div class="amt money">${fmt.ars(f.total)}<div class="d">${f.fac ? `<span class="badge ok">facturada</span>` : '<span class="badge">pendiente</span>'}</div></div></li>`).join('') || '<div class="empty small">Todavía no hay cobros este mes.</div>'}</ul></div>
+    ${graficoAnual(ym)}
     ${R.filas.length ? `<div class="card"><h3>Reporte del mes</h3><div class="small">Resumen por paciente y todos los comprobantes, para facturar o guardar.</div>
       <div class="row" style="gap:8px;margin-top:10px"><button class="btn sm" data-act="pdf">PDF con comprobantes</button><button class="btn ghost sm" data-act="csv">Planilla (CSV)</button></div></div>` : ''}
     <div class="card"><h3>Ajustes del consultorio</h3>
@@ -88,6 +89,18 @@ function vMes(el) {
     if (a === 'salir') { if (confirm('¿Cerrar el consultorio en este teléfono? Los datos quedan en la nube cifrados; para volver a verlos hace falta la contraseña.')) { K.desactivar(); cargado = false; ctx.render(); } return; }
     const li = e.target.closest('[data-pid]'); if (li) ctx.go('consultorio', { sub: 'factura', pid: li.dataset.pid });
   };
+}
+
+/** Cobrado por mes (12 meses) y total de los últimos 12, que es lo que mira la recategorización del monotributo. */
+function graficoAnual(ym) {
+  const meses = D.range(D.addMonths(ym, -11), ym);
+  const tot = meses.map((m) => K.vivos('cobros').filter((c) => D.ym(c.fecha) === m).reduce((a, c) => a + num(c.monto), 0));
+  if (tot.filter((x) => x > 0).length < 1) return '';
+  const pac = meses.map((m) => new Set(K.vivos('cobros').filter((c) => D.ym(c.fecha) === m).map((c) => c.pacienteId)).size);
+  return `<div class="card"><h3>Cobrado por mes</h3>${barChart({ labels: meses.map((m) => D.monthLabel(m, true).slice(0, 3)), series: [{ color: 'var(--c-consultorio)', values: tot }] })}
+    <div class="kpis" style="margin-top:8px"><div class="kpi"><div class="l">Últimos 12 meses</div><div class="v money">${fmt.ars(tot.reduce((a, x) => a + x, 0))}</div><div class="s">ingresos brutos</div></div>
+    <div class="kpi"><div class="l">Pacientes este mes</div><div class="v">${pac[pac.length - 1]}</div><div class="s">promedio ${fmt.n(pac.reduce((a, x) => a + x, 0) / Math.max(1, pac.filter((x) => x).length), 0)}</div></div></div>
+    <div class="note">Para la recategorización del monotributo se miran los ingresos de los últimos 12 meses.</div></div>`;
 }
 
 /* ---------- Leer comprobantes ---------- */

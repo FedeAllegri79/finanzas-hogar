@@ -26,7 +26,7 @@ export const COLLS = [
 
 /* ---------- Categorías por defecto (las del Excel) con ids fijos para que no se dupliquen al sincronizar ---------- */
 const CAT_SEED = {
-  ingreso: ['Sueldo', 'Aguinaldo', 'Bono / Premio', 'Freelance', 'Horas extra', 'Alquileres cobrados', 'Intereses / Inversiones', 'Venta', 'Reintegro', 'Regalo', 'Otros'],
+  ingreso: ['Sueldo', 'Aguinaldo', 'Bono / Premio', 'Freelance', 'Honorarios profesionales', 'Horas extra', 'Alquileres cobrados', 'Intereses / Inversiones', 'Venta', 'Reintegro', 'Regalo', 'Otros'],
   fijo: ['Alquiler / Hipoteca', 'Expensas', 'Luz', 'Gas', 'Agua', 'Internet', 'Celular', 'Prepaga / Salud', 'Seguro auto', 'Patente', 'Seguro hogar', 'Educación', 'Suscripciones', 'Gimnasio', 'Impuestos / Tasas', 'Cuotas / Préstamos', 'Otros fijos'],
   variable: ['Supermercado', 'Verdulería / Carnicería', 'Comida afuera / Delivery', 'Transporte público / Apps', 'Peajes / Estacionamiento', 'Mantenimiento auto', 'Salud / Farmacia', 'Ropa / Calzado', 'Hogar', 'Mascotas', 'Ocio / Salidas', 'Regalos', 'Cuidado personal', 'Cursos / Libros', 'Tecnología', 'Viajes', 'Otros variables'],
 };

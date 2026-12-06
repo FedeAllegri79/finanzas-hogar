@@ -148,7 +148,7 @@ function planResumen(doc) {
   items.push({
     tipo: 'resumen', incluir: true, estado: rActual?.realARS != null && rActual?.realARS !== '' ? 'actualiza' : 'nuevo', titulo: `Total del resumen (vence ${D.fmt(doc.venc)})`,
     detalle: `Cierre ${D.fmt(doc.cierre)} · próximo cierre ${D.fmt(doc.cierreProx)}`, monto: doc.totalARS, moneda: 'ARS', montoUSD: doc.totalUSD,
-    resumen: { id: rid, tarjetaId: tid, ym: ymV, realARS: doc.totalARS, realUSD: doc.totalUSD || '', notas: doc.impuestos.map((i) => `${i.desc}: ${fmtN(i.ars)}${i.usd ? ' / US$ ' + fmtN(i.usd) : ''}`).join('\n') },
+    resumen: { id: rid, tarjetaId: tid, ym: ymV, realARS: doc.totalARS, realUSD: doc.totalUSD || '', impReal: { ars: r2(doc.impuestos.reduce((a, i) => a + i.ars, 0)), usd: r2(doc.impuestos.reduce((a, i) => a + i.usd, 0)) }, notas: doc.impuestos.map((i) => `${i.desc}: ${fmtN(i.ars)}${i.usd ? ' / US$ ' + fmtN(i.usd) : ''}`).join('\n') },
   });
   if (doc.pagos.length && doc.vencAnt) {
     const ridAnt = `${tid}_${D.ym(doc.vencAnt)}`;
@@ -187,6 +187,10 @@ function planPagoTarjeta(doc) {
   const dup = pagoDuplicado(pagosDe(`${t.id}_${ym}`), pago) || pagoDuplicado(pagosDe(`${t.id}_${D.addMonths(ym, -1)}`), pago);
   const avisos = [];
   if (doc.monto == null) avisos.push('No pude leer el importe.');
+  // Control de lectura: un pago no debería superar el total del resumen (si el OCR agregó un dígito, salta acá)
+  const res = state.resumenes.find((r) => r.id === `${t.id}_${ym}` && !r.deleted);
+  const tope = res && res.realARS !== '' && res.realARS != null ? num(res.realARS) + num(res.realUSD) * (doc.tc || 1600) : null;
+  if (tope && doc.monto > tope * 1.05) avisos.push(`El importe leído (${fmtN(doc.monto)}) es mayor que el total del resumen (${fmtN(tope)}). Revisalo antes de guardar.`);
   return {
     doc, titulo: `Pago ${t.nombre}`, avisos,
     items: [{
@@ -359,7 +363,8 @@ export function aplicarPlan(grupos) {
         const rid = `${it.tarjetaId}_${it.ym}`;
         const prev = state.resumenes.find((r) => r.id === rid && !r.deleted) || { id: rid, tarjetaId: it.tarjetaId, ym: it.ym };
         if (pagoDuplicado(prev.pagos, it.pago)) continue; // vino dos veces en el mismo lote (captura + resumen)
-        upsert('resumenes', { ...prev, pagos: [...(prev.pagos || []), { ...it.pago, updatedAt: Date.now() }] }); n++;
+        const pago = { ...it.pago, ...(it.moneda === 'USD' ? { usd: num(it.monto) } : { ars: num(it.monto) }) }; // el importe se puede corregir en la revisión
+        upsert('resumenes', { ...prev, pagos: [...(prev.pagos || []), { ...pago, updatedAt: Date.now() }] }); n++;
       } else if (it.tipo === 'recibida') {
         if (it.destino === 'pareja') upsert('transf', { id: `imp_tr_${it.fecha}_${num(it.monto)}`, de: it.de, monto: num(it.monto), moneda: 'ARS', fecha: it.fecha, concepto: 'Transferencia recibida', ref: it.ref, importado: it.archivo });
         else upsert('movs', { id: `imp_in_${it.fecha}_${num(it.monto)}`, clase: 'ingreso', desc: `Transferencia de ${it.titulo}`, monto: num(it.monto), moneda: 'ARS', categoriaId: 'cat_ingreso_otros', fecha: it.fecha, deQuien: it.para, pago: it.para, medio: 'transferencia', estado: 'pagado', ref: it.ref, importado: it.archivo });

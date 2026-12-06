@@ -2,7 +2,7 @@
 import { state, live, byId, P } from './store.js';
 import { ctx } from './ctx.js';
 import { D, esc, fmt, num, sum, groupBy } from './util.js';
-import { barChart, stackBar, progress, svg, openSheet } from './ui.js';
+import { barChart, stackBar, progress, svg, openSheet, donut, lineChart, stackedBars, PALETA } from './ui.js';
 import { descargarCalendario } from './calendario.js';
 import { tcMes, tcHoy, CASAS } from './fx.js';
 import * as C from './calc.js';
@@ -24,6 +24,8 @@ export function vResumen(el) {
   const acum = C.saldoAcumulado(ym);
   const meses = D.range(D.addMonths(ym, -5), ym);
   const hist = meses.map((m) => C.resumenMes(m, v));
+  const meses12 = D.range(D.addMonths(ym, -11), ym).filter((m) => !C.antesDeInicio(m));
+  const hist12 = meses12.map((m) => C.resumenMes(m, v));
   const sav = C.ahorrosSaldos();
   const pend = fijosPendientes(D.thisMonth());
   const fx = state.cache.fx?.casas || {};
@@ -66,6 +68,7 @@ export function vResumen(el) {
         { l: 'Auto', v: r.auto, color: 'var(--c-auto)', txt: fmt.compact(r.auto) },
         ...(r.interesesPrest ? [{ l: 'Intereses', v: r.interesesPrest, color: 'var(--c-prestamos)', txt: fmt.compact(r.interesesPrest) }] : []),
       ]) : '<div class="empty small">Todavía no hay gastos este mes</div>'}
+      ${cats.length ? `<div class="gap"></div>${donut([...cats.slice(0, 5).map(([id, val], i) => ({ l: catName(id), v: val, color: PALETA[i] })), ...(cats.length > 5 ? [{ l: 'Otras', v: cats.slice(5).reduce((a, c) => a + c[1], 0), color: '#c9ccd6' }] : [])], { centro: fmt.compact(r.gastos), sub: 'gastado' })}` : ''}
       ${cats.length ? `<div class="gap"></div><ul class="list">${cats.slice(0, 6).map(([id, val]) => `
         <li class="li" data-go="movimientos" data-cat="${id}" style="padding:8px 2px"><span class="ic" style="background:${catColor(id)};width:28px;height:28px;border-radius:8px"></span>
         <div class="grow"><div class="t small">${esc(catName(id))}</div>${progress(val / cats[0][1], catColor(id))}</div>
@@ -91,6 +94,10 @@ export function vResumen(el) {
       <div class="scrollx"><table class="tbl" style="margin-top:8px"><tr><th>Mes</th><th class="r">Ingresos</th><th class="r">Gastos</th><th class="r">Ahorro</th><th class="r">%</th></tr>
       ${hist.slice().reverse().map((h) => `<tr class="${h.ym === ym ? 'on' : ''}"><td>${D.monthLabel(h.ym, true)}</td><td class="r money">${fmt.compact(h.ingresos)}</td><td class="r money">${fmt.compact(h.gastos)}</td><td class="r money">${fmt.compact(h.ahorro)}</td><td class="r">${fmt.pct(h.pctAhorro, 0)}</td></tr>`).join('')}</table></div>
     </div>
+
+    ${hist12.filter((h) => h.ingresos > 0).length >= 2 ? `<div class="card"><h3>% de ahorro (12 meses)</h3>
+      ${lineChart({ labels: meses12.map((m) => D.monthLabel(m, true)), series: [{ color: 'var(--pos)', values: hist12.map((h) => (h.ingresos > 0 ? h.pctAhorro : null)) }] })}
+      <div class="note">Qué parte del ingreso quedó como ahorro cada mes.</div></div>` : ''}
 
     <div class="card" data-go="ahorros">
       <h3><i class="sect-dot" style="background:var(--c-ahorros)"></i>Ahorros acumulados<span class="sp"></span><a>Ver</a></h3>
@@ -188,7 +195,7 @@ export function vTarjetas(el) {
       </div>
       ${usado != null ? `<div class="small mut" style="margin-top:8px">Límite usado ${fmt.pct(usado, 0)}</div>${progress(usado, usado > num(state.config.alertaCuotasPct) / 100 ? 'var(--neg)' : 'var(--c-tarjetas)')}` : ''}
     </div>`;
-  }).join('') + '<button class="btn" data-act="imp">Importar resumen o capturas de pago</button><button class="btn ghost" data-act="new">Agregar tarjeta</button><button class="btn ghost" data-act="ics">Vencimientos al calendario</button>'
+  }).join('') + compromisoHtml(ts) + '<button class="btn" data-act="imp">Importar resumen o capturas de pago</button><button class="btn ghost" data-act="new">Agregar tarjeta</button><button class="btn ghost" data-act="ics">Vencimientos al calendario</button>'
     : `<div class="empty"><b>Sin tarjetas</b>Importá un resumen en PDF y la tarjeta se crea sola, o agregala a mano.</div><button class="btn" data-act="imp">Importar resumen (PDF)</button><button class="btn ghost" data-act="new">Agregar tarjeta</button>`;
   el.onclick = (e) => {
     if (e.target.closest('[data-act="new"]')) return formTarjeta();
@@ -196,6 +203,14 @@ export function vTarjetas(el) {
     if (e.target.closest('[data-act="ics"]')) return descargarCalendario();
     const c = e.target.closest('[data-t]'); if (c) ctx.go('tarjetas', { id: c.dataset.t }, true);
   };
+}
+/** Cuotas ya comprometidas en los próximos 6 meses, por tarjeta (en pesos equivalentes). */
+const COLORES_T = PALETA;
+function compromisoHtml(ts) {
+  const meses = D.range(D.addMonths(D.thisMonth(), 1), D.addMonths(D.thisMonth(), 6));
+  const series = ts.map((t, i) => ({ name: t.nombre, color: COLORES_T[i % COLORES_T.length], values: meses.map((m) => { const r = C.resumenTarjeta(t, m); return r.cuotasARS + r.cuotasUSD * r.tc; }) }));
+  if (!series.some((s) => s.values.some((v) => v > 0))) return '';
+  return `<div class="card"><h3>Cuotas ya comprometidas</h3>${stackedBars({ labels: meses.map((m) => D.monthLabel(m, true)), series })}<div class="note">Lo que ya está comprado en cuotas y vence en cada mes, sin contar compras nuevas.</div></div>`;
 }
 /** Registrar pago: con la captura del pago (recomendado, acepta varias) o a mano. */
 function elegirPago(t, ym, r) {
@@ -224,7 +239,7 @@ function vTarjetaDetalle(el, t) {
       <table class="tbl">
         <tr><td>Cuotas en pesos</td><td class="r money">${fmt.ars(rs.cuotasARS, true)}</td></tr>
         <tr><td>Cuotas en dólares</td><td class="r money">${fmt.usd(rs.cuotasUSD)}</td></tr>
-        ${t.tipo === 'credito' ? '' : `<tr><td>Impuestos estimados</td><td class="r money">${fmt.ars(rs.impARS, true)}</td></tr>`}
+        ${t.tipo === 'credito' ? '' : `<tr><td>${rs.impReal ? 'Impuestos (del resumen)' : 'Impuestos estimados'}</td><td class="r money">${fmt.ars(rs.impARS, true)}${rs.impUSD ? ' + ' + fmt.usd(rs.impUSD) : ''}</td></tr>`}
         ${rs.sellos ? `<tr><td>Sellos</td><td class="r money">${fmt.ars(rs.sellos, true)}</td></tr>` : ''}
         ${rs.intereses ? `<tr><td>Intereses / cargos + IVA</td><td class="r money">${fmt.ars(rs.intereses, true)}</td></tr>` : ''}
         <tr><td><b>Estimado ARS</b></td><td class="r money"><b>${fmt.ars(rs.estimadoARS, true)}</b></td></tr>

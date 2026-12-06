@@ -12,7 +12,7 @@ import { vImportar } from './views4.js';
 import { vConsultorio } from './consultorio/vista.js';
 import { formMov, formTarjeta, formPrestamo, formAhorro, formMeta, formViaje, formAuto, formRecurrente, formCategoria, formActivo, formTransf } from './forms.js';
 
-window.APP_VERSION = '1.4.0';
+window.APP_VERSION = '1.5.0';
 
 const VIEWS = {
   resumen: { t: 'Resumen', f: vResumen, mes: true, tab: 'resumen' },
@@ -87,7 +87,16 @@ window.applyTheme = () => {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0d0e12' : '#f4f5f8');
 };
 
+// iOS ignora user-scalable=no: se bloquea el pellizco y el doble toque a mano
+function sinZoom() {
+  for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+  let ultimo = 0;
+  document.addEventListener('touchend', (e) => { const t = Date.now(); if (t - ultimo < 300 && !e.target.closest('input,select,textarea')) e.preventDefault(); ultimo = t; }, { passive: false });
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+}
+
 async function init() {
+  sinZoom();
   window.applyTheme();
   shell();
   await load();

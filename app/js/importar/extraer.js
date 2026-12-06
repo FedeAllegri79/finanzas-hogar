@@ -81,6 +81,28 @@ export async function textoImagen(blob, { base = '.', progreso } = {}) {
       logger: (m) => progreso?.(m),
     });
   }
-  const { data } = await ocrWorker.recognize(blob);
-  return [data.text.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean)];
+  // Las capturas en resolución completa del iPhone (≈1180 px) confunden al OCR ("$123.456" → "$1230.456"):
+  // se achica a 800 px de ancho y, si algún importe sale mal formado, se relee a 640 px.
+  const lineas = async (W) => {
+    const img = await escalar(blob, W);
+    const { data } = await ocrWorker.recognize(img);
+    return data.text.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  };
+  let L = await lineas(800);
+  if (L.some(importeRaro)) { const L2 = await lineas(640); if (L2.filter(importeRaro).length < L.filter(importeRaro).length) L = L2; }
+  return [L];
+}
+/** Importe con separador de miles mal puesto ("$1230.456,78"): el primer grupo tiene más de 3 dígitos. */
+export const importeRaro = (l) => /\$\s?\d{4,}\.\d{3}/.test(l);
+async function escalar(blob, W) {
+  try {
+    const bmp = await createImageBitmap(blob);
+    if (bmp.width <= W + 100) return blob; // capturas chicas (WhatsApp ≈ 590 px) se leen bien tal cual
+    const k = W / bmp.width;
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = Math.round(bmp.height * k);
+    const g = cv.getContext('2d');
+    g.drawImage(bmp, 0, 0, cv.width, cv.height);
+    return await new Promise((r) => cv.toBlob(r, 'image/png'));
+  } catch { return blob; }
 }

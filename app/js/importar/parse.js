@@ -78,7 +78,7 @@ export function detectar(paginas) {
   if (/creditos de mercado pago/.test(t) && /capital/.test(t)) return 'mpPago';
   if (/solicitaste\s*\$/.test(t) && /(pagaste|falta pagar)/.test(t)) return 'mpCompra';
   if (/detalle de las cuotas/.test(t) && /\d\s*de\s*\d/.test(t)) return 'mpCuotas';
-  if (/^movimiento$/m.test(t) && /(bito|dito|pago tarjeta|transferencia)/.test(t) && /\d{2}\/\d{2}\/\d{2}/.test(t)) return 'movimiento';
+  if ((/^movimiento$/m.test(t) || /^(pago tarjeta|credito transferencia|transferencia de terceros)/m.test(t)) && /(bito|dito|pago tarjeta|transferencia)/.test(t) && /\d{2}\/\d{2}\/\d{2}/.test(t)) return 'movimiento';
   if (/transferencia enviada/.test(t)) return 'transferencia';
   if (/pago de .+/.test(t) && /(nro.? trans|importe de)/.test(t)) return 'pago';
   if (/liquidacion de tasas/.test(t)) return 'tasa';
@@ -244,7 +244,8 @@ export function parseTasa(paginas) {
 // Transferencia recibida: "CREDITO TRANSFERENCIA COELSA" o "TRANSFERENCIA DE TERCEROS" + nombre + CUIT.
 export function parseMovimiento(paginas) {
   const L = paginas.flat().map((l) => l.trim());
-  const iM = L.findIndex((l) => /^movimiento$/i.test(l));
+  let iM = L.findIndex((l) => /^movimiento$/i.test(l));
+  if (iM < 0) iM = L.findIndex((l) => /^(PAGO TARJETA|CREDITO TRANSFERENCIA|TRANSFERENCIA DE TERCEROS)/i.test(l)) - 1; // el OCR a veces pierde el rótulo gris
   const desc = [];
   for (let i = iM + 1; i < L.length; i++) {
     if (/^(fecha|d?[eé]bito|cr[eé]dit\w?)$/i.test(L[i]) || /^\d{2}\/\d{2}\/\d{2,4}$/.test(L[i]) || /^-?\$\s?[\d.]+,\d{2}$/.test(L[i])) break;

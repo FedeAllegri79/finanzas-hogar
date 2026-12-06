@@ -188,4 +188,34 @@ export function stackBar(parts) {
   const tot = parts.reduce((a, p) => a + Math.max(0, p.v), 0) || 1;
   return `<div class="stack">${parts.map((p) => `<i style="width:${(Math.max(0, p.v) / tot) * 100}%;background:${p.color}"></i>`).join('')}</div><div class="legend">${parts.map((p) => `<span><i style="background:${p.color}"></i>${esc(p.l)} ${p.txt ?? ''}</span>`).join('')}</div>`;
 }
+/** Colores bien distintos entre sí para gráficos (los de las categorías se repiten). */
+export const PALETA = ['#8fc3e0', '#e7a3b8', '#9fd0b0', '#f0b98f', '#b4a5e4', '#e9cf73', '#a9b8cf'];
+/** Anillo: parts [{l, v, color}], con el total (o un texto) en el centro y leyenda con %. */
+export function donut(parts, { centro = '', sub = '', size = 150 } = {}) {
+  const ps = parts.filter((p) => p.v > 0);
+  const tot = ps.reduce((a, p) => a + p.v, 0);
+  if (!tot) return '<div class="empty small">Sin datos todavía</div>';
+  const R = 52, C = 2 * Math.PI * R;
+  let off = 0, arcs = '';
+  for (const p of ps) { const len = (p.v / tot) * C; arcs += `<circle r="${R}" cx="70" cy="70" fill="none" stroke="${p.color}" stroke-width="20" stroke-dasharray="${Math.max(0, len - 1.5)} ${C}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)"/>`; off += len; }
+  return `<div class="row" style="gap:14px;align-items:center"><svg viewBox="0 0 140 140" style="width:${size}px;height:${size}px;flex:none">${arcs}
+    <text x="70" y="68" text-anchor="middle" style="font-size:15px;font-weight:700;fill:var(--tx)">${esc(centro)}</text><text x="70" y="86" text-anchor="middle" style="font-size:10px;fill:var(--mut)">${esc(sub)}</text></svg>
+    <div class="grow small">${ps.map((p) => `<div class="row" style="gap:6px;margin:3px 0"><i style="width:10px;height:10px;border-radius:3px;background:${p.color};flex:none"></i><span class="grow" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.l)}</span><b>${fmt.pct(p.v / tot, 0)}</b></div>`).join('')}</div></div>`;
+}
+/** Barras apiladas por mes: series [{name, color, values[]}]. */
+export function stackedBars({ labels, series, h = 150, fmtY = fmt.compact }) {
+  const W = 340, pad = { l: 48, r: 6, t: 8, b: 20 };
+  const tots = labels.map((_, i) => series.reduce((a, s) => a + Math.max(0, num(s.values[i])), 0));
+  const nice = niceMax(Math.max(1, ...tots));
+  const iw = W - pad.l - pad.r, ih = h - pad.t - pad.b, gw = iw / Math.max(1, labels.length), bw = Math.min(26, gw - 8);
+  let out = '';
+  for (let i = 0; i <= 3; i++) { const y = pad.t + ih - (ih * i) / 3; out += `<line class="grid" x1="${pad.l}" x2="${W - pad.r}" y1="${y}" y2="${y}"/><text x="${pad.l - 4}" y="${y + 3}" text-anchor="end">${esc(fmtY((nice * i) / 3))}</text>`; }
+  labels.forEach((lb, i) => {
+    let y = pad.t + ih;
+    const x = pad.l + gw * i + (gw - bw) / 2;
+    for (const s of series) { const v = Math.max(0, num(s.values[i])); const bh = (ih * v) / nice; y -= bh; if (bh > 0) out += `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" fill="${s.color}"/>`; }
+    out += `<text x="${pad.l + gw * i + gw / 2}" y="${h - 5}" text-anchor="middle">${esc(lb)}</text>`;
+  });
+  return `<svg class="chart" viewBox="0 0 ${W} ${h}">${out}</svg><div class="legend">${series.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')}</div>`;
+}
 export const progress = (pct, color = 'var(--pos)') => `<div class="bar"><i style="width:${Math.max(0, Math.min(100, pct * 100))}%;background:${color}"></i></div>`;

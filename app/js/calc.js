@@ -9,7 +9,7 @@ export const PERSONAS = ['fede', 'april'];
 /** Mes desde el que se hace el seguimiento: antes de ese mes no se cuentan resúmenes de tarjeta (evita
  *  que las cuotas viejas de compras importadas inflen meses ya cerrados y el saldo entre ustedes). */
 export const inicio = () => state.config.inicio || '';
-const antesDeInicio = (ym) => !!inicio() && ym < inicio();
+export const antesDeInicio = (ym) => !!inicio() && ym < inicio();
 const otra = (p) => (p === 'fede' ? 'april' : 'fede');
 
 /* ======================= Conversión ======================= */
@@ -100,9 +100,12 @@ function resumenTarjeta0(t, ym) {
   const items = cuotasTarjetaMes(t, ym);
   const cuotasARS = sum(items.filter((i) => i.moneda !== 'USD'), (i) => i.cuota);
   const cuotasUSD = sum(items.filter((i) => i.moneda === 'USD'), (i) => i.cuota);
-  const impARS = sum(items.filter((i) => i.moneda !== 'USD'), (i) => i.imp) + sum(items.filter((i) => i.moneda === 'USD'), (i) => i.imp) * tc;
-  const sellos = (cuotasARS + cuotasUSD * tc + impARS) * num(t.sellos);
   const r = live('resumenes').find((x) => x.id === resumenId(t.id, ym)) || {};
+  // Impuestos: los reales del resumen importado (IVA, percepciones, sellos…) si están; si no, estimados con las tasas de la tarjeta
+  const impReal = r.impReal && (r.impReal.ars != null || r.impReal.usd != null) ? r.impReal : null;
+  const impUSD = impReal ? num(impReal.usd) : 0;
+  const impARS = impReal ? num(impReal.ars) : sum(items.filter((i) => i.moneda !== 'USD'), (i) => i.imp) + sum(items.filter((i) => i.moneda === 'USD'), (i) => i.imp) * tc;
+  const sellos = impReal ? 0 : (cuotasARS + cuotasUSD * tc + impARS) * num(t.sellos);
   const intereses = num(r.interesesCargos) * (1 + num(t.ivaIntereses));
   const estimadoARS = cuotasARS + impARS + sellos + intereses;
   const hayReal = (r.realARS !== '' && r.realARS != null) || (r.realUSD !== '' && r.realUSD != null);
@@ -110,22 +113,22 @@ function resumenTarjeta0(t, ym) {
   const pagadoARS = sum(pagos, (p) => p.ars), pagadoUSD = sum(pagos, (p) => p.usd);
   const costoPago = sum(pagos, (p) => num(p.ars) + num(p.usd) * (num(p.tcCompra) > 0 ? num(p.tcCompra) : tc));
   const a = hayReal && r.realARS !== '' && r.realARS != null ? num(r.realARS) : estimadoARS;
-  const u = hayReal && r.realUSD !== '' && r.realUSD != null ? num(r.realUSD) : cuotasUSD;
+  const u = hayReal && r.realUSD !== '' && r.realUSD != null ? num(r.realUSD) : cuotasUSD + impUSD;
   const saldoSinPagar = pagos.length ? Math.max(0, a - pagadoARS) + Math.max(0, u - pagadoUSD) * tc : a + u * tc;
   const gastoMes = pagos.length ? costoPago + saldoSinPagar : a + u * tc;
   let control = null;
   if (hayReal) {
     const tieneARS = r.realARS !== '' && r.realARS != null, tieneUSD = r.realUSD !== '' && r.realUSD != null;
-    const difARS = tieneARS ? num(r.realARS) - estimadoARS : 0, difUSD = tieneUSD ? num(r.realUSD) - cuotasUSD : 0;
+    const difARS = tieneARS ? num(r.realARS) - estimadoARS : 0, difUSD = tieneUSD ? num(r.realUSD) - cuotasUSD - impUSD : 0;
     control = { difARS, difUSD, ok: Math.abs(difARS) + Math.abs(difUSD) * tc <= num(t.tolerancia) };
   }
   const estado = gastoMes === 0 ? '' : pagos.length ? (saldoSinPagar <= Math.max(1, num(t.tolerancia)) ? 'Pagado' : 'Pago parcial') : hayReal ? 'Resumen' : 'Estimado';
   // Reparto del gasto del mes entre los consumos (proporcional a cuota + impuesto, en ARS)
-  const eq = items.map((i) => (i.cuota + i.imp) * (i.moneda === 'USD' ? tc : 1));
+  const eq = items.map((i) => (i.cuota + (impReal ? 0 : i.imp)) * (i.moneda === 'USD' ? tc : 1));
   const tot = sum(eq);
   const partes = items.map((i, k) => ({ ...i, ars: tot > 0 ? (gastoMes * eq[k]) / tot : 0 }));
   if (tot === 0 && gastoMes > 0) partes.push({ m: { deQuien: t.titular || 'compartido', categoriaId: 'cat_tarjeta_cargos', desc: 'Cargos e intereses' }, ars: gastoMes, virtual: true });
-  return { t, ym, tc, items: partes, cuotasARS, cuotasUSD, impARS, sellos, intereses, estimadoARS, hayReal, r, pagos, pagadoARS, pagadoUSD, costoPago, saldoSinPagar, gastoMes, control, estado };
+  return { t, ym, tc, items: partes, cuotasARS, cuotasUSD, impARS, impUSD, impReal: !!impReal, sellos, intereses, estimadoARS, hayReal, r, pagos, pagadoARS, pagadoUSD, costoPago, saldoSinPagar, gastoMes, control, estado };
 }
 export function proximoVenc(t, hoy = D.today()) {
   let ym = D.ym(hoy);

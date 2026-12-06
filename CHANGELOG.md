@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.5.0 — 2026-12-06
+- **Lectura de capturas:** las capturas en resolución completa del iPhone se achican a 800 px antes del OCR (leía un dígito de más en los importes); si un importe sale mal formado se relee. Los pagos detectan el movimiento aunque falte el rótulo "Movimiento", el importe se puede corregir en la revisión y avisa si supera el total del resumen.
+- **Control del resumen sin diferencias falsas:** al importar el resumen se guardan los impuestos reales (IVA, percepciones, sellos) y se usan en lugar de los estimados.
+- Categoría de ingreso **Honorarios profesionales** (la usa el consultorio).
+- **Sin zoom:** no se puede pellizcar ni hacer doble toque, y los campos ya no agrandan la pantalla al tocarlos.
+- **Gráficos:** anillo de gastos por categoría y % de ahorro de 12 meses (Resumen), cuotas ya comprometidas por tarjeta (Tarjetas), cobrado por mes y total de 12 meses (Consultorio).
+
 ## 1.4.0 — 2026-12-06
 - **Consultorio** (Más → Consultorio), para los cobros de pacientes de April:
   - Espacio aparte con **contraseña propia**, cifrado en `datos/consultorio.enc.json`; cada comprobante va en su propio archivo cifrado. Desde el otro teléfono no se puede leer.

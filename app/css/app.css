@@ -203,3 +203,10 @@ svg.chart .grid { stroke: var(--line); stroke-width: 1; }
 
 .suggest { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 14px 10px; }
 .suggest button { border: 1px solid var(--line); background: var(--card2); border-radius: 99px; padding: 4px 10px; font-size: 12.5px; cursor: pointer; }
+
+/* Sin zoom: iOS agranda la pantalla al tocar un campo con letra < 16 px, y el pellizco desarma el encuadre */
+html { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { overflow-x: hidden; }
+input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px; }
+main img, main table, main svg { max-width: 100%; }
+.ic svg, .card svg:not(.chart):not([viewBox="0 0 140 140"]) { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }

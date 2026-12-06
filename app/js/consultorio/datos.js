@@ -194,7 +194,7 @@ export function sumarAlHogar() {
     const id = `cons_${ym}`;
     const prev = hogar.movs.find((m) => m.id === id);
     const m = Math.round(monto * 100) / 100;
-    if (prev && !prev.deleted && num(prev.monto) === m) continue;
-    upsertHogar('movs', { ...(prev && !prev.deleted ? prev : {}), id, clase: 'ingreso', desc: 'Consultorio (honorarios del mes)', monto: m, moneda: 'ARS', categoriaId: 'cat_ingreso_freelance', fecha: D.ym(D.today()) === ym ? D.today() : D.dateIn(ym, 31), deQuien: 'april', pago: 'april', medio: 'transferencia', estado: 'pagado', consultorio: true });
+    if (prev && !prev.deleted && num(prev.monto) === m && prev.categoriaId === 'cat_ingreso_honorarios_profesionales') continue;
+    upsertHogar('movs', { ...(prev && !prev.deleted ? prev : {}), id, clase: 'ingreso', desc: 'Honorarios profesionales (consultorio)', monto: m, moneda: 'ARS', categoriaId: 'cat_ingreso_honorarios_profesionales', fecha: D.ym(D.today()) === ym ? D.today() : D.dateIn(ym, 31), deQuien: 'april', pago: 'april', medio: 'transferencia', estado: 'pagado', consultorio: true });
   }
 }

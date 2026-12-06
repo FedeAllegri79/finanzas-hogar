@@ -132,6 +132,7 @@ let plan = construirPlan([v, m, parsear(TRANSF, 't'), parsear(PAGO, 'p'), parsea
 eq('totales cuadran (sin avisos)', plan.flatMap((g) => g.avisos).filter((a) => /no coincide/.test(a)).length, 0);
 aplicarPlan(plan);
 const visa = S.live('tarjetas').find((t) => t.marca === 'VISA'), master = S.live('tarjetas').find((t) => t.marca === 'MASTERCARD');
+eq('control con impuestos reales: sin diferencia', Math.abs(C.resumenTarjeta(master, '2026-12').control.difARS) + Math.abs(C.resumenTarjeta(master, '2026-12').control.difUSD) < 0.01, true);
 eq('Visa dic: gasto = total real', C.resumenTarjeta(visa, '2026-12').gastoMes, 10550);
 eq('Master dic: gasto = total ARS + USD × TC', C.resumenTarjeta(master, '2026-12').gastoMes, 5660 + 20.2 * 1000);
 const movs = S.live('movs');
@@ -166,6 +167,7 @@ eq('detecta capturas', [PV1, PV2, PM1, REC, USD, MPC, MPQ, MPP].map((d) => detec
 const pm1 = parsear(PM1, 'pm1');
 eq('pago Master en USD: cuenta y TC', `${pm1.tipo} ${pm1.cuenta} ${pm1.tc} ${pm1.monto}`, 'pagoTarjeta 0001234567 1000 20200');
 eq('pago sin "Fecha" (OCR)', `${parsear(PV2).fecha} ${parsear(PV2).monto} ${parsear(PV2).ref}`, '2026-12-09 8550 5200000001');
+eq('sin el rótulo "Movimiento" (OCR)', parsear(pag('PAGO TARJETA VISA\nOPERACION 5200000009\n09/12/26\n-$1.234,56')).monto, 1234.56);
 eq('misma cuenta en otro formato', cuentaCoincide('0001234567', '123456701'), true);
 const rc = parsear(REC); eq('transferencia recibida', `${rc.tipo} ${rc.nombre} ${rc.cuit} ${rc.monto}`, 'recibida GOMEZ, MARIA 27000000001 50000');
 const ud = parsear(USD); eq('compra de dólares', `${ud.operacion} ${ud.fecha} ${ud.tc} ${ud.ars} ${ud.usd}`, 'compra 2026-12-04 1050 105000 100');
