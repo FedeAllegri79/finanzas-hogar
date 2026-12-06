@@ -19,7 +19,9 @@ jobs:
   pruebas:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # El repositorio usa hashes SHA-256 y actions/checkout no los soporta: se clona con git directamente.
+      - name: Obtener el código
+        run: git clone --depth 1 "https://github.com/${{ github.repository }}" .
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -33,7 +35,9 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      # El repositorio usa hashes SHA-256 y actions/checkout no los soporta: se clona con git directamente.
+      - name: Obtener el código
+        run: git clone --depth 1 "https://github.com/${{ github.repository }}" .
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
